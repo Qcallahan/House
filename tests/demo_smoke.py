@@ -195,6 +195,79 @@ def text_size_tour(page):
     print("Text scaling, keyboard, storage, chart labels and responsive layouts passed.")
 
 
+def search_and_trends(page):
+    errors=[]
+    page.on("pageerror",lambda e: errors.append(str(e)))
+    page.set_default_timeout(4000)
+    page.goto(INDEX.as_uri())
+    def click(*actions):
+        for action in actions:
+            page.locator(f'[data-act="{action}"]:visible').first.click()
+    def type_tag(name):
+        page.fill("#trend-search",name)
+        page.press("#trend-search","Enter")
+    click("find-catalog")
+    for term in ("Medical","ks"):
+        page.fill("#lookup-filter",term)
+        page.press("#lookup-filter","Enter")
+    assert page.input_value("#lookup")=="MED, K/S"
+    assert page.locator(".find-total").inner_text()=="2 selected"
+    page.locator("#lookup-panel [data-act=find-catalog]").click()
+    results=page.locator("#lookup-results .pick")
+    assert results.count()==page.evaluate("s.people.filter(p=>p.hazards.includes('medical')&&p.hazards.includes('K/S')).length")
+    assert "Rowan Brooks" in results.first.inner_text()
+    expected=["MED · Medical review","K/S · Keep separate"]
+    assert results.first.locator(".find-evidence .pill").all_inner_texts()==expected
+    click("find-scope:hazards","find-join:any")
+    assert results.count()==30
+    first=results.first.inner_text()
+    click("find-page:1")
+    assert first!=results.first.inner_text()
+    click("find-page:0","find-join:all")
+    page.fill("#lookup","MED, not-a-hazard")
+    assert not results.count()
+    page.fill("#lookup","")
+    page.fill("#lookup","name:Rowan, hazard:KS, class:2")
+    assert results.first.locator(".find-evidence").inner_text()==expected[1]
+    page.fill("#lookup","site:Willow, location:ELM")
+    click("find-scope:places")
+    assert "Willow ELM" in results.first.inner_text()
+    page.fill("#lookup","")
+    click("page:plan","search")
+    page.fill("#find","medical review, k/s")
+    assert page.locator("#matches .pick").first.locator(".find-evidence .pill").all_inner_texts()==expected
+    page.press("#find","ArrowDown")
+    assert page.evaluate("document.activeElement.matches('#matches .pick')")
+    click("close","add")
+    page.fill("#find","MED, K/S")
+    click("find-scope:hazards","multiple")
+    assert page.input_value("#find")=="MED, K/S"
+    rows=page.locator("#matches .pick")
+    rows.first.click()
+    page.fill("#find","K/S, WCH")
+    click("find-join:any","review-batch","back-batch")
+    assert page.input_value("#find")=="K/S, WCH"
+    assert page.evaluate("batchChoice.size===1 && $('#matches').dataset.join==='any' && $('#matches').dataset.scope==='hazards'")
+    page.locator('dialog [data-act="intake-new"]').click()
+    click("intake-back")
+    assert page.input_value("#find")=="K/S, WCH"
+    click("close","page:trends")
+    type_tag("Tier jumper safe")
+    type_tag("Lower bunk")
+    assert page.locator(".trend-selected button").count()==2
+    both=page.evaluate("chartSeries.at(-1).usable")
+    click("trend-mode:any","metric:usable","weeks:8")
+    assert page.evaluate("chartSeries.at(-1).usable")>both>0
+    assert page.locator(".chart-point").count()==8
+    click("trend-mode:all")
+    page.locator('.trend-unit button[data-act^="trend-board:"]').first.click()
+    assert page.evaluate("focusNeed.key.tags.length===2 && focusNeed.key.mode==='all'")
+    click("page:trends","drop-tag:0","clear-tags")
+    assert page.evaluate("trend.key.tags.length===0")
+    assert not errors,errors
+    print("Find, hazard selection, pagination, batch filters and combined trends passed.")
+
+
 def walkthrough(page):
     errors=[]
     page.on("pageerror",lambda e: errors.append(str(e)))
@@ -236,6 +309,7 @@ if __name__=="__main__":
             theme_tour(browser.new_page(color_scheme="dark"))
             text_size_tour(browser.new_page())
             for width in (1366,390):
+                search_and_trends(browser.new_page(viewport=dict(width=width,height=900)))
                 walkthrough(browser.new_page(viewport=dict(width=width,height=900)))
         finally:
             browser.close()

@@ -1,4 +1,4 @@
-"""Walk all recorded modules and compare the DOM with the data at desktop and phone widths."""
+"""Walk all demo modules and compare the DOM with the data at desktop and phone widths."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -52,18 +52,26 @@ CHECK = """
     }
   }
   hit('page:trends');
-  for(const key of Object.keys(Trends.types)) for(let rank=0;rank<=6;rank++) {
-    if(rank===0) hit('trend-need:'+key);
-    hit('trend-class:'+rank);
-    fits(key+' class '+rank);
-    const selected=all('.trend-nav button[aria-pressed=true]').map(b=>b.dataset.act).join();
-    if(selected!==['trend-need:'+key,'trend-class:'+rank].join()) problems.push('lost filter '+selected);
-    for(const button of all('.trend-unit button[data-act^="trend-board:"]:last-child')) {
-      const uid=button.dataset.act.split(':')[1];
-      const open=button.parentNode.querySelector(':scope > b').textContent;
-      const expected=open==='Full'?0:parseInt(open);
-      const beds=s.units[uid].beds.filter(b=>Trends.includes(s,b,key)&&(!rank||b.low<=rank&&b.high>=rank));
-      if(Demo.capacity(s.units[uid],s.occupancy,beds).free!==expected) problems.push(uid+' trend mismatch');
+  const choices=[[],['high'],['tag/Tier jumper safe'],['tag/Wheelchair accessible'],
+    ['tag/Lower bunk','tag/Tier jumper safe']];
+  for(const tags of choices) for(const mode of tags.length>1?['all','any']:['all']) {
+    if(trend.key.tags.length) hit('clear-tags');
+    for(const t of tags) hit('trend-tag:'+trendChoices.indexOf(t));
+    if(tags.length>1) hit('trend-mode:'+mode);
+    const key=Trends.selection(tags,mode);
+    for(let rank=0;rank<=6;rank++) {
+      hit('trend-class:'+rank);
+      fits(Trends.label(key)+' class '+rank);
+      const selected=all('#trend-options button[aria-pressed=true]').map(b=>trendChoices[+b.dataset.act.split(':')[1]]);
+      if(selected.sort().join()!==[...tags].sort().join()||trend.key.mode!==mode||
+        !document.querySelector('[data-act="trend-class:'+rank+'"][aria-pressed=true]')) problems.push('lost filter '+selected);
+      for(const button of all('.trend-unit button[data-act^="trend-board:"]:last-child')) {
+        const uid=button.dataset.act.split(':')[1];
+        const open=button.parentNode.querySelector(':scope > b').textContent;
+        const expected=open==='Full'?0:parseInt(open);
+        const beds=s.units[uid].beds.filter(b=>Trends.includes(s,b,key,rank));
+        if(Demo.capacity(s.units[uid],s.occupancy,beds).free!==expected) problems.push(uid+' trend mismatch');
+      }
     }
   }
   return {problems,modules,beds,cells};

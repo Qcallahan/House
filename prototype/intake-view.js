@@ -6,7 +6,7 @@ function startIntake(id) {
     id,name:p?.name||'',race:p&&p.profile.race!=='Not recorded'?p.profile.race:'',
     sex:p?.profile.sex||'',rank:p?.rank||null,site:p?Number($('#target').value):Demo.anySite,
     external:Intake.externalLinks(s,id),hazards:new Set(p?.hazards),separate:new Set(p?.separate),custom:{},
-    picker:picking?{query:$('#find').value,scope:batchScope,choices:batchChoice}:null
+    picker:picking?{search:pickerSearch(),choices:batchChoice}:null
   };
   if(intakeDraft.external.length) intakeDraft.hazards.add('K/S');
   intakeDetails();
@@ -15,10 +15,8 @@ function intakeBack() {
   const {picker:from,id}=intakeDraft;
   intakeDraft=null;
   if(from) {
-    if(from.choices) {batchChoice=from.choices;backToPicker();}
-    else picker(true);
-    $('#find').value=from.query;
-    filterPicker(from.scope);
+    if(from.choices) {batchChoice=from.choices;backToPicker(from.search);}
+    else {picker(true);restorePickerSearch(from.search);}
   } else if(id) stageDialog(id);
   else dialog.close();
 }
@@ -189,7 +187,7 @@ function saveIntake(mode) {
   } else if(choices) {
     batchChoice=choices;
     batchChoice.set(p.id,p.site);
-    backToPicker();
+    backToPicker(d.picker.search);
   } else if(mode==='later') {
     picker(true,false,p.name+' · '+p.id+' saved to intake');
     filterPicker('intake');

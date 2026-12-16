@@ -606,6 +606,40 @@ test('a shared enemy record survives an intake edit and still blocks the same mo
 
 const BedTags=require('../prototype/bed-tags.js');
 const Trends=require('../prototype/trends.js');
+test('tag intersections and unions count each bed once under each weekly module limit',()=>{
+  const s=D.create(), labels=['Lower bunk','Tier jumper safe'];
+  const catalog=Trends.options(s,['New label']);
+  assert.ok(catalog.includes('tag/New label')&&catalog.includes('tag/Lower bunk'));
+  for(const mode of ['all','any']) {
+    const key=Trends.selection([...labels,labels[0]].map(t=>'tag/'+t),mode);
+    assert.equal(key.tags.length,2);
+    const result=Trends.report(s,key);
+    assert.equal(result.series.length,12);
+    assert.equal(result.demandFor,null);
+    const selected=b=>labels[mode==='all'?'every':'some'](t=>D.has(s,b,t));
+    const beds=s.beds.filter(selected);
+    assert.ok(beds.length>0);
+    assert.equal(result.rows.flatMap(row=>row.beds).length,beds.length);
+    for(const [i,occ] of [...s.history,s.occupancy].entries()) {
+      const used=beds.filter(b=>occ[b.id]).length;
+      let free=0;
+      for(const m of s.modules) {
+        const empty=m.beds.filter(b=>selected(b)&&!occ[b.id]&&!b.closed&&!b.unverified).length;
+        const remaining=m.limit-m.beds.filter(b=>occ[b.id]).length;
+        free+=Math.max(0,Math.min(empty,remaining));
+      }
+      const day=result.series[i];
+      assert.deepEqual([day.used,day.free,day.usable],[used,free,used+free]);
+    }
+  }
+  assert.deepEqual(Trends.report(s,Trends.selection([])).series,Trends.report(s,'all').series);
+  const custom=Trends.selection(['tag/New label']);
+  assert.equal(Trends.report(s,custom).rows.length,0);
+  s.tags.get(D.sharedTitle).set('New label',['12']);
+  assert.equal(Trends.report(s,custom).rows.length,2);
+  assert.equal(Trends.report(s,custom,0).rows.length,1);
+});
+
 test('module types grant tags to beds, including reservations, without leaking into other types',()=>{
   const s=D.create();
   assert.ok(s.policies.every(r=>r.kind==='apart'||(r.kind==='tag'&&r.tag)));

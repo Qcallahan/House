@@ -41,6 +41,10 @@ The example should report **7 person tags, 7 bed tags, 6 rules including K/S and
 
 ## 2. Import and check bed assignments
 
+The **Trends** picker reads the site's bed tag catalog, assignments, physical tags and class ranges. No chart configuration is needed. Confirm a known tag pair in **Match all** and **Match any**, including a bed that has both. Compare the results against the bed map and module limits. The preview applies today's bed tags, limits and status to simulated weekly occupancy. A production history requires dated source records.
+
+To test **Find**, create a fictional arrival with two imported person tags. Search by both codes separated by a comma. Confirm the badges show the approved names and codes. Check **Choose hazards** for further tags, including those with no assigned people.
+
 Keep `"bedSource":"csv"` in `policy/local.json`. Start by listing the exact approved bed tag names in `bedTags`. Include tags used by rule targets, alternatives, scope and exceptions. The editor shortcut recognizes `Ad-sep`. The app handles class and housing designation separately.
 
 Keep `layoutTags` empty unless staff confirm a physical feature on **every** matching bed in this layout. To enable a confirmed feature such as `Lower bunk`, include its exact name from `inventory.json` in both `layoutTags` and `bedTags`. Each tag comes from one source. The CSV import disables all other sample floor and bunk tags.

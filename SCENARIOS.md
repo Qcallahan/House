@@ -7,4 +7,17 @@ Use the local `Housing-Demo.html`. All names, facilities and assignments are fic
 3. **Why this move?** Compare the tags and open-bed counts. Try another bed for Evan, then keep the original plan. Review the simulated submission.
 4. **Bed tags.** Search for `W/3/ROSE`. The selected type is also used at Summit. Cells 10–16 grant a tag to 14 beds in ROSE and 21 in PINE. Choose **By bed** and toggle one shared bunk. Review the exact impact and discard the change.
 5. **Rules.** Search for the corresponding rule. Try creating a preference with a named backup or any eligible bed. Open the shared K/S list to find Rowan or Leon.
-6. **Trends.** Compare openings for wheelchair access, tier jumper safety and high security. The history is simulated. **New intake** in Moves lets you try other tags.
+6. **Trends.** Select **Tier jumper safe** and **Lower bunk**. Compare **Match all** with **Match any**. Switch to **Usable capacity** and select a module to see the matching beds. Clear the filters and try **Wheelchair accessible** or **High security**.
+7. **Find.** Type `MED, K/S` and check the two badges under Rowan Brooks. Try **Choose hazards** to select by name or code. In **Moves → Add person**, choose **Select several** and change searches without losing selections.
+
+### Search examples
+
+| Search | With Match all |
+| --- | --- |
+| `Medical review, K/S` | Both hazards on the same person |
+| `class:2, hazard:KS` | Class 2 with the keep-separate hazard |
+| `site:Willow, location:ELM` | Willow's ELM module and matching residents. Choose Locations to see the beds. |
+| `name:Rowan, status:staged` | Staged people whose name includes Rowan |
+| `id:D2103` | A demo record by ID |
+
+Use commas between filters. Double quotes keep a comma inside one term. Clear the search box to reset the category and match mode. **Ctrl+K** or **Cmd+K** opens Find. Use **↓** to focus the first result or **Enter** to open it.

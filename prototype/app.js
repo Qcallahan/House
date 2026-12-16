@@ -171,8 +171,8 @@ function homeView() {
   const ruleInfo=countText(rules)+(rules===1?' tag rule':' tag rules')+' + K/S';
   const typeInfo=countText(s.tags.size)+(s.tags.size===1?' module type':' module types');
   const moveInfo=[moves&&moves+' staged',held&&held+' set aside'].filter(Boolean).join(' · ')||'Start a batch';
-  const high=Trends.report(s,'high',-1,12,false);
-  const opens=high.series.map(d=>d.free), max=Math.max(...opens,1);
+  const summaryReport=Trends.report(s,trend.key,trend.site,12,false,trend.rank);
+  const opens=summaryReport.series.map(d=>d.free), max=Math.max(...opens,1);
   const line=opens.map((n,i)=>(i?'L':'M')+(8+15*i)+' '+(73-58*n/max)).join(' ');
   const m=s.units[moduleCode];
   const sample=m.beds.slice(0,12).map(b=>`<i class="${s.occupancy[b.id]?'taken':vacancy(b)?'free':'off'}"></i>`).join('');
@@ -180,13 +180,14 @@ function homeView() {
   const item=(page,graphic,heading,detail,art)=>button('page:'+page,`<span class="home-art" aria-hidden="true">${art}</span>
     <span class="home-caption"><b>${heading}</b><small>${detail}</small></span>${icon('next',18)}`,'entry '+graphic);
   return `<section class="desk"><h1><label for="lookup">Find a person or location</label></h1>
-    <div class="lookup">${icon('search',22)}<input type="search" id="lookup" placeholder="Name, ID, location or hazard" autocomplete="off">
+    <div class="lookup">${icon('search',22)}<input type="search" id="lookup" placeholder="Name, ID, location or hazard" autocomplete="off" aria-describedby="lookup-hint">
     <kbd>Ctrl K</kbd></div>
+    ${findHelp('lookup')}
     <div id="lookup-results" class="lookup-results" data-mode="search"></div>
     <nav class="entry-points" aria-label="Main">
       ${item('board','browse-art','Browse housing',issues?countText(issues)+(issues===1?' person':' people')+' flagged':Demo.facilities.length+' facilities',sample?`<span class="home-map">${sample}</span>`:icon('building',40))}
       ${item('plan','move-art','Plan moves',moveInfo,`<span class="home-faces">${faces||icon('people',32)}${icon('plan',26)}</span>`)}
-      ${item('trends','trend-art','Capacity trends','High security · '+high.now.free+' free',`<svg viewBox="0 0 184 86" width="184" height="86">
+      ${item('trends','trend-art','Capacity trends',countText(summaryReport.now.free)+(trend.key.tags.length||trend.rank||trend.site!==-1?' matching spaces open':' open spaces'),`<svg viewBox="0 0 184 86" width="184" height="86">
         <path d="M8 15H173M8 44H173M8 73H173" stroke="var(--spark-grid)" stroke-dasharray="3 3"/>
         <path d="${line} L173 73H8Z" fill="#f6be65" opacity=".22"/>
         <path d="${line}" fill="none" stroke="var(--spark)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
@@ -401,7 +402,7 @@ function showCell(code) {
     <div class="other-beds">${others.map(t=>button('cell:'+t.id,`Bed ${t.bed} · ${escapeText(s.ids[s.occupancy[t.id]]?.name||availableStatus(t))}${icon('next',14)}`,'textbutton')).join('')}</div>`,
     (page==='board'&&compact&&moduleCode===b.unit&&selectedByTrend(b)&&(!openOnly||vacancy(b))?button('room:'+code,icon('back',14)+'Beds'):button('locate:'+code,'Show on board'))+(p?staged(id)?button('page:plan','View in planner','primary'):button('stage:'+id,icon('plus')+'Stage a move','primary'):''));
 }
-let batchChoice, batchScope;
+let batchChoice, batchScope, batchSearch;
 function picker(adding,multiple=false,saved='') {
   batchChoice=multiple?new Map():null;
   batchScope='all';
@@ -409,9 +410,10 @@ function picker(adding,multiple=false,saved='') {
     <div role="group" aria-label="Filter people" class="segmented">
       ${segment('people:all','All',true)}${segment('people:intake','Intake',false)}${segment('people:housed','Housed',false)}</div>
       ${multiple?'':button('multiple','Select several','textbutton')}</div>`:'';
-  modal(multiple?'Select people':adding?'Stage a person':'Find a person or cell',
+  modal(multiple?'Select people':adding?'Stage a person':'Find a person or location',
     `${saved?`<div class="intake-saved" role="status">${icon('check',16)}${escapeText(saved)}</div>`:''}
-    <input type="search" autofocus placeholder="Name, ID, location or hazard" aria-label="Search by name, demo ID, location or hazard" id="find">
+    <input type="search" autofocus placeholder="Name, ID, location or hazard" aria-label="Search by name, demo ID, location or hazard" id="find" autocomplete="off" aria-describedby="find-hint">
+    ${findHelp('find')}
     ${tools}${adding?button('intake-new',icon('plus',16)+'New person','textbutton intake-add'):''}<div id="matches" data-mode="${adding?'stage':'search'}"></div>`,
     multiple?button('close','Cancel')+button('review-batch','Review selection','primary','disabled'):'');
   matches('');
@@ -437,6 +439,7 @@ function toggleChoice(id) {
   row.querySelector('.tick').innerHTML=batchChoice.has(id)?icon('check',15):'';
 }
 function reviewBatch() {
+  if($('#find')) batchSearch=pickerSearch();
   modal('Check destinations',`<section class="batch-review">${[...batchChoice].map(([id,target])=>{
     const p=s.ids[id], verify=Demo.enemyListStatus(s,p);
     return `<div class="batch-row"><div><b>${escapeText(p.name)}</b><small>${p.id} · Class ${p.rank}</small>
@@ -446,62 +449,94 @@ function reviewBatch() {
   }).join('')}</section>`,button('back-batch',icon('back',14)+'Back','textbutton')+
     button('stage-batch','Add '+batchChoice.size+' to batch','primary'));
 }
-function backToPicker() {
+function pickerSearch() {
+  const {scope,join}=$('#matches').dataset;
+  return {value:$('#find').value,scope:scope||'all',join:join||'all',filter:batchScope};
+}
+function restorePickerSearch({value,scope,join,filter}) {
+  $('#find').value=value;
+  Object.assign($('#matches').dataset,{scope,join});
+  filterPicker(filter);
+}
+function backToPicker(search=batchSearch) {
   const saved=[...batchChoice];
   picker(true,true);
   for(const [id,site] of saved) batchChoice.set(id,site);
   const control=$('[data-act="review-batch"]');
   control.disabled=!saved.length;
   if(saved.length) control.textContent='Review selection ('+saved.length+')';
-  matches('');
+  restorePickerSearch(search);
 }
-function matches(value) {
+function matches(value,pageNo=0) {
   const target=dialog.open?$('#matches'):$('#lookup-results');
-  const adding=target.dataset.mode==='stage', query=value.trim().toLowerCase();
-  if (target.id==='lookup-results'&&!query) {target.innerHTML='';return;}
-  const terms=query.split(/\s+/);
-  const match=text=>terms.every(term=>text.includes(term));
-  const rows=[], homes=new Map(Object.entries(s.occupancy).map(([code,id])=>[id,s.locations[code]]));
-  const intake=s.people.filter(p=>p.created&&!homes.has(p.id)).map(p=>p.id).reverse();
-  const people=[...new Set([...intake,...s.examples,...s.people.map(p=>p.id)])];
-  const place=b=>[cellLabel(b),b.module+'-'+b.label+b.bed,locationPath(b),b.id,b.dorm?'Dorm '+b.label:''].join(' ').toLowerCase();
-  if(!adding&&query) {
+  const adding=target.dataset.mode==='stage',query=findText(value),terms=searchTerms(value);
+  if(!terms.length) {
+    target.dataset.scope='all';
+    target.dataset.join='all';
+    if(target.id==='lookup-results') {target.innerHTML='';return;}
+  }
+  const scope=target.dataset.scope||'all';
+  const mode=terms.length>1&&target.dataset.join==='any'?'any':'all';
+  const search=compileFind(s,terms,scope,mode);
+  const rows=[],homes=new Map(Object.entries(s.occupancy).map(([code,id])=>[id,s.locations[code]]));
+  const places=!adding&&terms.length&&(scope==='all'||scope==='places');
+  const place=b=>[cellLabel(b),b.module+'-'+b.label+b.bed,locationPath(b),b.id,b.dorm?'Dorm '+b.label:''].join(' ');
+  if(places) {
     for(const m of s.modules) {
       const label=m.facility+' '+m.code;
-      const text=[label,'module '+m.code,m.ward,m.title,Demo.postLabel(m.floor),m.uid].join(' ').toLowerCase();
-      if(!match(text)) continue;
-      const priority=[m.code.toLowerCase(),label.toLowerCase(),m.uid.toLowerCase()].includes(query)?0:2;
-      rows.push({priority,html:button('module:'+m.uid,`<span><b>${label}</b><small>${Demo.postLabel(m.floor)} · ${escapeText(m.title)||'No inventory'}</small></span>${pill('Module')}${icon('next',16)}`,'pick')});
+      if(!search.place([label,'Module '+m.code,m.ward,m.title,Demo.postLabel(m.floor),m.uid].join(' '),m.facility)) continue;
+      const priority=[m.code,label,m.uid].some(t=>findText(t)===query)?0:2;
+      rows.push({priority,view:()=>button('module:'+m.uid,`<span><b>${escapeText(label)}</b><small>${Demo.postLabel(m.floor)} · ${escapeText(m.title)||'No inventory'}</small></span>${pill('Module')}${icon('next',16)}`,'pick')});
     }
   }
-  for(const id of people) {
-    const p=s.ids[id], b=homes.get(id), display=b?cellLabel(b):'Intake';
-    if(adding && ((batchScope==='intake'&&b)||(batchScope==='housed'&&!b)||(staged(id)&&(!query||batchChoice)))) continue;
-    const name=p.name.toLowerCase();
-    if(query&&!match([id,name,p.reason,'Class '+p.rank,...p.hazards.map(h=>Demo.hazardLabel(s,h)),...p.hazardRows.map(row=>row.HAZARD_TYPE),b?place(b):'Intake'].join(' ').toLowerCase())) continue;
-    const action=staged(id)&&adding?'page:plan':'stage:'+id;
-    const priority=name===query||id.toLowerCase()===query?0:(!query||name.startsWith(query)||name.split(' ').includes(query))?1:3;
-    const copy=`<span><b>${escapeText(p.name)}</b><small>${p.id} · ${display} · Class ${p.rank}</small></span>`;
-    if(adding && batchChoice) {
-      const chosen=batchChoice.has(id);
-      rows.push({priority,html:button('choose-person:'+id,copy+`<span class="tick">${chosen?icon('check',15):''}</span>`,
-        'pick'+(chosen?' selected-person':''),`aria-pressed="${chosen}"`)});
-    } else {
-      rows.push({priority,html:button(!adding&&b?'cell:'+b.id:action,copy+
-        pill(staged(id)?'Staged':deferred(id)?'Set aside':!b||s.examples.includes(id)?p.reason:'Resident')+icon('next',16),'pick')});
+  if(scope!=='places') {
+    const intake=s.people.filter(p=>p.created&&!homes.has(p.id)).map(p=>p.id).reverse();
+    const people=new Set([...intake,...s.examples,...s.people.map(p=>p.id)]);
+    for(const id of people) {
+      const p=s.ids[id],b=homes.get(id);
+      if(adding&&((batchScope==='intake'&&b)||(batchScope==='housed'&&!b)||(staged(id)&&(!query||batchChoice)))) continue;
+      const status=staged(id)?'Staged':deferred(id)?'Set aside':!b?p.reason:'Resident';
+      const evidence=search.person(p,b?place(b):'Intake',b?Demo.facilities[b.site]:'',status+(b?' housed':' intake'));
+      if(!evidence) continue;
+      const name=findText(p.name);
+      const priority=name===query||findText(id)===query?0:(!query||evidence.length||name.startsWith(query)||name.split(' ').includes(query))?1:3;
+      rows.push({priority,view:()=>{
+        const facts=evidence.length?`<span class="find-evidence">${evidence.map(t=>pill(escapeText(t),'purple')).join('')}</span>`:'';
+        const copy=`<span><b>${escapeText(p.name)}</b><small>${p.id} · ${b?cellLabel(b):'Intake'} · Class ${p.rank}</small>${facts}</span>`;
+        if(adding&&batchChoice) {
+          const chosen=batchChoice.has(id);
+          return button('choose-person:'+id,copy+`<span class="tick">${chosen?icon('check',15):''}</span>`,
+            'pick'+(chosen?' selected-person':''),`aria-pressed="${chosen}"`);
+        }
+        const action=!adding&&b?'cell:'+b.id:staged(id)&&adding?'page:plan':'stage:'+id;
+        return button(action,copy+pill(escapeText(status))+icon('next',16),'pick');
+      }});
+      if(!terms.length&&rows.length>=12) break;
     }
-    if(!query&&rows.length>=12) break;
   }
-  if(!adding&&query) {
-    for(const b of s.beds) {
-      if(s.occupancy[b.id]||!match(place(b))) continue;
-      rows.push({priority:3,html:button('cell:'+b.id,`<span>${cellLabel(b)}<small>${Demo.postLabel(b.floor)}</small></span>${pill(availableStatus(b))}${icon('next',16)}`,'pick')});
-    }
+  if(places) for(const b of s.beds) {
+    if((s.occupancy[b.id]&&scope!=='places')||!search.place(place(b),Demo.facilities[b.site])) continue;
+    rows.push({priority:3,view:()=>button('cell:'+b.id,`<span>${cellLabel(b)}<small>${Demo.postLabel(b.floor)}</small></span>${pill(s.occupancy[b.id]?'Occupied':availableStatus(b))}${icon('next',16)}`,'pick')});
   }
-  const shown=rows.sort((a,b)=>a.priority-b.priority).slice(0,36);
-  target.innerHTML=(shown.map(r=>r.html).join('')||'<p>No matching records.</p>')+
-    (rows.length>shown.length?`<p>Showing 36 of ${rows.length}. Add a facility, cell or ID to narrow the list.</p>`:'');
+  const size=30,start=pageNo*size;
+  const shown=rows.sort((a,b)=>a.priority-b.priority).slice(start,start+size);
+  const categories=adding?{all:'All fields',hazards:'Hazards only'}:{all:'All',people:'People',hazards:'Hazards',places:'Locations'};
+  const filters=terms.length?`<div class="find-filters">
+    <div class="segmented" role="group" aria-label="Search in">${Object.entries(categories).map(([k,v])=>segment('find-scope:'+k,v,k===scope)).join('')}</div>
+    ${terms.length>1?`<div class="segmented" role="group" aria-label="Combine search terms">${segment('find-join:all','Match all',mode==='all')}${segment('find-join:any','Match any',mode==='any')}</div>`:''}
+    <small role="status">${rows.length>size?(start+1)+'–'+(start+shown.length)+' of ':''}${countText(rows.length)} ${rows.length===1?'result':'results'}</small></div>`:'';
+  const pages=rows.length>size?`<div class="find-pages">${button('find-page:'+(pageNo-1),icon('back',14)+'Previous','textbutton',start?'':'disabled')}${button('find-page:'+(pageNo+1),'Next'+icon('next',14),'textbutton',start+size<rows.length?'':'disabled')}</div>`:'';
+  const tip=terms.length>1&&mode==='all'?'Try Match any or remove a filter.':scope!=='all'?'Try another category.':'Try a name, location or hazard code.';
+  target.innerHTML=filters+(shown.map(r=>r.view()).join('')||'<p>No matching records. '+tip+'</p>')+pages;
   target.scrollTop=0;
+}
+function changeFind(action,arg) {
+  const target=dialog.open?$('#matches'):$('#lookup-results'),field=dialog.open?$('#find'):$('#lookup');
+  if(action==='find-scope') target.dataset.scope=arg;
+  if(action==='find-join') target.dataset.join=arg;
+  matches(field.value,action==='find-page'?Number(arg):0);
+  const focus=action==='find-page'?target.querySelector('.pick'):target.querySelector('[data-act="'+action+':'+arg+'"]');
+  focus?.focus({preventScroll:true});
 }
 function stageDialog(id,saved=false) {
   const p = s.ids[id], existing = s.stage.find(x => x.id === id);
@@ -657,7 +692,7 @@ document.addEventListener('click', e => {
   switch (action) {
     case 'size': textSize.change(arg); watchTrendChart(); break;
     case 'theme': theme.toggle(); break;
-    case 'page': if(page==='home'&&arg==='trends') trend=trendDefaults();go(arg); break;
+    case 'page':go(arg); break;
     case 'close': dialog.close(); break;
     case 'guide-group':beginRule(-1,'a');break;
     case 'guide': guide(); break;
@@ -680,7 +715,14 @@ document.addEventListener('click', e => {
     case 'clear-board':openOnly=false;focusNeed=null;render();break;
     case 'search': picker(false); break;
     case 'add': picker(true); break;
-    case 'multiple':picker(true,true);break;
+    case 'multiple':{
+      const saved=pickerSearch();
+      picker(true,true);
+      restorePickerSearch(saved);
+      break;
+    }
+    case 'find-catalog':case 'find-tag':findHazards(action,btn);break;
+    case 'find-scope':case 'find-join':case 'find-page':changeFind(action,arg);break;
     case 'people':filterPicker(arg);break;
     case 'choose-person':toggleChoice(arg);break;
     case 'review-batch':reviewBatch();break;
@@ -775,7 +817,10 @@ document.addEventListener('click', e => {
   }
 });
 document.addEventListener('input', e => {
-  if (e.target.id === 'find'||e.target.id==='lookup') matches(e.target.value);
+  if (e.target.id === 'find'||e.target.id==='lookup') {
+    matches(e.target.value);
+    syncFindHazards(e.target);
+  }
   if(e.target.id==='ks-query'||e.target.hasAttribute('data-ks')) ksInput(e.target);
   if(e.target.id==='rule-filter') filterRules(e.target.value);
   if(e.target.hasAttribute('data-tag-search')) filterTagChoices(e.target);
@@ -794,6 +839,11 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('keydown', e => {
   if(e.target.closest('#destination')) return;
+  if(e.key==='Escape'&&e.target.closest('.find-panel')&&!e.target.value) {
+    e.preventDefault();
+    findHazards('find-catalog');
+    return;
+  }
   if(e.target.hasAttribute('data-tag-search')) return tagSearchKey(e);
   if(e.key==='Enter'&&!e.isComposing&&e.target.matches('#intake-name,#intake-race,#hazard-name,#intake-enemy')) {
     e.preventDefault();
@@ -807,10 +857,10 @@ document.addEventListener('keydown', e => {
     if(!dialog.querySelector('[data-act="create-tag"]').disabled) createTag();
     return;
   }
-  if(e.key==='Enter'&&e.target.matches('#lookup,#find,[data-ks]')) {
+  if((e.key==='Enter'||e.key==='ArrowDown')&&!e.isComposing&&e.target.matches('#lookup,#find,[data-ks]')) {
     const top=e.target.hasAttribute('data-ks')?$('#ks-options-'+e.target.dataset.ks+' button'):
-      $(e.target.id==='lookup'?'#lookup-results button':'#matches button');
-    if(top) {e.preventDefault();top.click();}
+      $(e.target.id==='lookup'?'#lookup-results .pick':'#matches .pick');
+    if(top) {e.preventDefault();if(e.key==='ArrowDown') top.focus();else top.click();}
   }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !dialog.open) {
     e.preventDefault(); if(page==='home') $('#lookup').focus(); else picker(false);

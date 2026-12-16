@@ -10,6 +10,12 @@ Open **Moves** and choose **Find placements**. Two people are in the starting ba
 
 Use **Bed tags** to inspect the cells that receive a tag. Switch to **Rules** to see where that tag is used. **Browse** and **Trends** show the same inventory from two perspectives.
 
+### Find people and check capacity
+
+In **Find**, type `MED, K/S` or use **Choose hazards** to select both from the catalog. Each result shows the matching hazard codes and names. **Match all** requires every term. **Match any** includes people who match at least one. These controls also work in **Moves → Add person**.
+
+In **Trends**, search for **Tier jumper safe** and **Lower bunk**. Select both and switch between **Match all** and **Match any**. The same chart shows open spaces, occupancy or usable capacity for 4, 8 or 12 simulated weeks. Select a facility or security class to narrow the results. Each bed counts once, subject to its module limit.
+
 [Presenter guide](Presenter-guide.pdf) · [Walkthrough](SCENARIOS.md) · [Layout format](LAYOUT.md)
 
 ### Keep site work separate

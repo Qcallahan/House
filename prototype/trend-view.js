@@ -1,10 +1,10 @@
 /* Capacity workspace. The chart and module table use the same filtered report. */
-const trendDefaults=()=>({key:'high',rank:0,site:-1,weeks:12,metric:'free',order:'tight',more:false});
+const trendDefaults=()=>({key:Trends.selection([]),rank:0,site:-1,weeks:12,metric:'free',order:'tight',more:false});
 let trend=trendDefaults(), rangePreview;
 const countText=value=>value.toLocaleString('en-US');
 const shortDate=date=>new Date(date.slice(6)+'-'+date.slice(0,2)+'-'+date.slice(3,5)+'T12:00:00')
   .toLocaleDateString('en-US',{month:'short',day:'numeric'});
-const metricNames={free:'Open spaces',used:'Occupied',demand:'People'};
+const metricNames={free:'Open spaces',used:'Occupied',usable:'Usable capacity',demand:'People'};
 // Chart coordinates are measured in units of the selected text size. Recompute
 // the axis spacing when the panel changes width, preserving the selected week.
 let chartSeries;
@@ -72,53 +72,67 @@ function trendChart(series,width) {
 function trendTitle({key,rank}) {
   return escapeText(Trends.label(key))+(rank?' · Class '+rank:'');
 }
-function trendMenu(reports) {
-  const choice=r=>{
-    const {key,now,low}=r;
-    const [label,graphic]=Trends.types[key];
-    const count=now.usable?countText(now.free):'—';
-    return button('trend-need:'+key,icon(graphic,18)+`<span>${label}</span><b class="${low?'scarce':''}">${count}</b>`,
-      'trend-choice',`aria-label="${label}, ${now.usable?count+' open':'no usable beds'}" aria-pressed="${trend.key===key}"`);
-  };
-  return `<aside class="trend-nav panel"><div class="menu-head between"><h3>Housing type</h3><span>Open</span></div>
-    <div class="type-choices">${reports.map(choice).join('')}</div>
-    ${button('other-tags',icon('tag',16)+(trend.key.startsWith('tag/')?escapeText(Trends.label(trend.key)):'More bed tags')+icon('next',14),'trend-choice extra-type',`aria-pressed="${trend.key.startsWith('tag/')}"`)}
+let trendChoices=[];
+function trendMenu() {
+  const {tags,mode}=trend.key;
+  trendChoices=Trends.options(s,allTags());
+  const choices=trendChoices.map((key,i)=>{
+    const label=Trends.label(key),on=tags.includes(key);
+    const text=key==='high'?label+' · 4+':label;
+    return button('trend-tag:'+i,`<span class="trend-box">${on?icon('check',14):''}</span><span>${escapeText(text)}</span>`,
+      'trend-pick',tagAttributes(label)+` aria-pressed="${on}"`);
+  }).join('');
+  const selected=tags.map((k,i)=>button('drop-tag:'+i,escapeText(Trends.label(k))+icon('x',15),'chip chosen',
+    `aria-label="Remove ${escapeText(Trends.label(k))}"`)).join('');
+  return `<aside class="trend-nav panel">
+    <div class="between wrap"><h3><label for="trend-search">Bed tags</label></h3>
+      ${tags.length?button('clear-tags','Clear all','textbutton'):`<small>${trendChoices.length} choices</small>`}</div>
+    ${tags.length?`<div class="trend-selected" role="group" aria-label="Selected tags">${selected}</div>`:''}
+    ${tags.length>1?`<div class="segmented trend-mode" role="group" aria-label="Combine tags">
+      ${segment('trend-mode:all','Match all',mode==='all')}${segment('trend-mode:any','Match any',mode==='any')}</div>`:''}
+    ${tagSearchField('trend-search','trend-options','Search bed tags')}
+    <div id="trend-options" aria-label="Available tags" role="group">${choices}</div>
+    <small class="tag-empty" hidden>No matching tags</small>
     <div class="rank-buttons"><h3>Security class</h3><div role="group" aria-label="Filter by security class">${[0,1,2,3,4,5,6].map(n=>levelButton('trend-class:'+n,n?String(n):'Any',trend.rank===n,n?'Class '+n:'All classes')).join('')}</div></div>
     </aside>`;
 }
 function trendFocus(r) {
-  const {key,rank,now,series,low,rows,pending,matching}=r, {metric}=trend;
-  const hasPeople=Trends.demandTracked(key)&&(key!=='all'||rank>0)&&!(key==='high'&&rank&&rank<4)&&
-    (key==='all'||key==='high'||!!Demo.hazards[key]);
+  const {key,rank,now,series,low,rows,pending,demandFor}=r;
+  const {tags,mode}=key;
+  const hasPeople=demandFor&&(demandFor!=='all'||rank>0)&&!(demandFor==='high'&&rank&&rank<4);
+  if(!hasPeople&&trend.metric==='demand') trend.metric='free';
+  const {metric}=trend;
   const diff=now[metric]-series[0][metric];
   const delta=diff?countText(Math.abs(diff))+(diff>0?' more':' fewer'):'No change';
   const indicator=low?pill(icon('warn',15)+(now.free?'Running low':'Full'),'amber'):'';
-  const description=key==='high'?'Dedicated modules with a minimum class of 4 or higher':
-    key==='all'?'All usable beds in the selected facilities':'Beds tagged “'+escapeText(Trends.types[key]?.[2]||Trends.label(key))+'”';
-  const demandLabel=key==='all'||key==='high'?(rank?'People in class '+rank:'People in classes 4–6'):
-    rank?'Class '+rank+' with tag':'People with tag';
-  const metricOption=k=>button('metric:'+k,`<span>${k==='demand'?demandLabel:metricNames[k]}</span><b>${countText(now[k])}</b>`,
+  const heading=tags.length>1?'Beds matching '+(mode==='any'?'any of ':'all ')+tags.length+' tags':
+    tags.length?escapeText(Trends.label(tags[0])):'All beds';
+  const description=tags.length>1?escapeText(Trends.label(key)):tags[0]==='high'?'Minimum security class of 4 or higher':
+    tags.length?'Beds with this tag':'Select one or more bed tags to narrow the chart.';
+  const metricOption=k=>button('metric:'+k,`<span>${metricNames[k]}</span><b>${countText(now[k])}</b>`,
       'metric-choice',`aria-pressed="${metric===k}"`);
-  const cohort=key==='all'||key==='high'?'class '+(rank||'4–6'):(rank?'class '+rank+' and ':'')+'the '+escapeText(Demo.hazards[key]||'')+' hazard';
-  const note=metric==='demand'?`Counts everyone housed here with ${cohort}, including people in other housing types.`:
+  const cohort=demandFor==='all'||demandFor==='high'?'class '+(rank||'4–6'):(rank?'class '+rank+' and ':'')+'the '+escapeText(Demo.hazardLabel(s,demandFor)||'')+' hazard';
+  const note=metric==='demand'?now.used?
+    `${countText(r.matching)} of the ${countText(now.used)} occupied beds here house people with ${cohort}. The chart includes people in other beds too.`:
+    `The chart counts people with ${cohort} across the selected facilities.`:
     r.pace&&metric==='free'?`At the recent pace, these spaces could fill in about ${r.pace} week${r.pace===1?'':'s'}.`:
-    key==='high'&&(!rank||rank>=4)&&now.demand>matching?`${countText(now.demand-matching)} people in ${cohort} are in mixed-range modules.`:
-    hasPeople&&now.used&&now.used!==matching?`${countText(matching)} of the ${countText(now.used)} occupants have ${cohort}.`:
-    `${countText(now.usable)} usable spaces in ${rows.filter(r=>r.usable).length} modules.`;
+    tags.length>1?'Each matching bed counts once. Module limits still apply.':
+    metric==='usable'?'Usable capacity is occupied beds plus open spaces.':'Closed and unverified beds are excluded.';
   const change=`${delta} since ${shortDate(series[0].date)}`;
-  const modules=r.rows.filter(row=>row.usable).length;
+  const modules=rows.filter(row=>row.usable).length;
   const jump=modules?button('to-modules',modules+' module'+(modules===1?'':'s')+icon('down',14),'textbutton jump-modules'):'';
   return `<section class="panel trend-focus" aria-live="polite">
-    <div class="between wrap"><div class="inline wrap"><h2>${trendTitle(r)}</h2>${indicator}</div>${jump}</div>
+    <div class="between wrap"><div class="inline wrap"><h2>${heading}</h2>${indicator}</div>${jump}</div>
     <p>${description}${rank?' · Range includes class '+rank:''}</p>
-    <div class="metric-row">${metricOption('free')}${metricOption('used')}${hasPeople?metricOption('demand'):''}</div>
-    ${!now.usable && metric!=='demand' ? `<div class="trend-empty">${icon('bed',30)}<h3>No usable spaces here</h3><p>${rows.length?'No in-service space within the module limits.':key==='high'&&rank&&rank<4?'High security starts at class 4.':'No modules match this filter.'}</p>
-      ${rank&&key!=='all'?button('trend-need:all','All class '+rank+' housing','textbutton'):''}
-      ${rank?button('trend-class:0','Clear class','textbutton'):''}
-      ${trend.site!==-1?button('trend-site:-1','See all facilities','textbutton'):''}</div>` :
+    <div class="metric-row">${metricOption('free')}${metricOption('used')}${metricOption('usable')}</div>
+    ${!series.some(d=>d.usable) && metric!=='demand' ? `<div class="trend-empty">${icon('bed',30)}<h3>No usable spaces here</h3>
+      <p>${rows.length?'No in-service space within the module limits.':'No beds match the current filters.'}</p>
+      ${tags.length>1&&mode==='all'?button('trend-mode:any','Match any of these tags','secondary'):''}
+      ${button('trend-reset','Show all beds','textbutton')}</div>` :
     `<div class="trend-change">${icon(diff?'trends':'plan',16)}${change}</div>
     <div class="trend-graph"></div>`}
-    <div class="trend-foot"><span>${note}</span>
+    <div class="trend-foot wrap"><span>${note}</span>
+      ${hasPeople?button('metric:'+(metric==='demand'?'free':'demand'),metric==='demand'?'Show open spaces':countText(now.demand)+' people with '+cohort+icon('next',14),'textbutton demand-link'):''}
       ${pending.length&&hasPeople?button('pending',pending.length+' staged'+icon('next',14),'textbutton'):''}</div>
   </section>`;
 }
@@ -146,7 +160,6 @@ function trendModules(report) {
 }
 function trendsView() {
   const {key,site,weeks,rank}=trend;
-  const reports=Object.keys(Trends.types).map(type=>Trends.report(s,type,site,1,false,rank));
   const report=Trends.report(s,key,site,weeks,true,rank);
   chartSeries=report.series;
   const time=`<div class="segmented">${[4,8,12].map(n=>segment('weeks:'+n,n+' weeks',n===weeks)).join('')}</div>`;
@@ -158,14 +171,15 @@ function trendsView() {
   }).join('');
   return title('Capacity trends','Simulated history · Through Dec 14, 2026',button('trend-help',icon('info',16)+'How it works','textbutton')+time)+
     `<div class="facility-strip" role="group" aria-label="Filter by facility">${tabs}</div>
-    <div class="trend-grid">${trendMenu(reports)}${trendFocus(report)}</div>
+    <div class="trend-grid">${trendMenu()}${trendFocus(report)}</div>
     ${trendModules(report)}`;
 }
 function trendHelp() {
   modal('How to read these trends',`<div class="help-copy">
     <h3>Open spaces</h3><p>We count vacant, usable beds up to each module’s remaining capacity. Closed and unverified beds stay out. A particular person may have additional restrictions.</p>
-    <h3>Housing types</h3><p>High security covers modules whose minimum class is 4 or higher. Choose a security class to narrow all the counts. Select All housing to include every range that fits. A bed may appear under more than one heading, so the counts overlap.</p>
-    <h3>People and occupancy</h3><p>Occupied counts beds in the selected housing type. The people count follows the selected class and hazard across the selected facilities, including people in other types of housing. Staged moves stay separate.</p>
+    <h3>Combine tags</h3><p>Match all counts beds with every selected tag. Match any counts each bed with at least one selected tag once. Clear all includes every bed. High security covers modules whose minimum class is 4 or higher.</p>
+    <h3>Usable capacity</h3><p>Occupied beds plus open spaces, after applying module limits. Choose a security class to include beds whose range permits it.</p>
+    <h3>People</h3><p>For a single tag with one linked person tag, you can also see how many people have that hazard across the selected facilities. This counts people housed outside those beds too.</p>
     <h3>Running low</h3><p>The sample alert appears when 5% or less of the usable spaces are open. After three straight weeks of declines, the demo flags a possible fill within three weeks using the average weekly drop. Test a class range to see which occupants would need review.</p>
     <h3>Simulated weeks</h3><p>The chart uses fictional stays, classes and hazard snapshots. Today’s tags, limits and bed status are applied to every week. Approved demo moves update the latest week.</p>
     </div>`,button('close','Got it','primary'));
@@ -198,12 +212,26 @@ function trendAction(action,arg) {
       list.scrollIntoView({block:'start'});
       return;
     }
-    case 'other-tags':{
-      const more=allTags().map((t,i)=>({t,i})).filter(({t})=>!Object.values(Trends.types).some(([, ,tag])=>tag===t));
-      browseBedTags('More bed tags',more,'trend-tag',Trends.label(trend.key));
+    case 'trend-tag':case 'drop-tag':{
+      const {tags,mode}=trend.key;
+      const add=action==='trend-tag';
+      const k=add?trendChoices[+arg]:tags[+arg];
+      if(!k) return;
+      const scroll=$('#trend-options').scrollTop;
+      const searching=!!$('#trend-search').value;
+      const next=tags.includes(k)?tags.filter(t=>t!==k):[...tags,k];
+      trend.key=Trends.selection(next,mode);
+      trend.more=false;
+      if(trend.metric==='demand') trend.metric='free';
+      render();
+      if(!searching) $('#trend-options').scrollTop=scroll;
+      if(searching||!add) $('#trend-search').focus({preventScroll:true});
+      else $('[data-act="trend-tag:'+arg+'"]').focus({preventScroll:true});
       return;
     }
-    case 'trend-tag':dialog.close();trend.key='tag/'+allTags()[+arg];trend.more=false;trend.metric='free';break;
+    case 'trend-mode':trend.key=Trends.selection(trend.key.tags,arg);trend.more=false;break;
+    case 'clear-tags':trend.key=Trends.selection([]);trend.more=false;if(trend.metric==='demand') trend.metric='free';break;
+    case 'trend-reset':trend=trendDefaults();break;
     case 'trend-help':trendHelp();return;
     case 'trend-site':trend.site=Number(arg);trend.more=false;break;
     case 'weeks':trend.weeks=Number(arg);break;
@@ -212,9 +240,7 @@ function trendAction(action,arg) {
     case 'more-units':trend.more=!trend.more;break;
     case 'trend-class':
       trend.rank=Number(arg);trend.more=false;
-      if(trend.metric==='demand'&&(!trend.rank&&trend.key==='all'||trend.key==='high'&&trend.rank&&trend.rank<4)) trend.metric='free';
       break;
-    case 'trend-need':trend.key=arg;trend.metric='free';trend.more=false;break;
     case 'pending':go('plan');return;
     case 'trend-board':
       moduleCode=arg;site=s.units[arg].site;openOnly=false;compact=false;focusNeed={key:trend.key,rank:trend.rank};go('board');return;

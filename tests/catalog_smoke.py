@@ -95,6 +95,26 @@ def exercise(page,uri,version):
     assert page.locator("#intake-total").inner_text()=="2 selected"
     click("intake-save:stage")
     assert page.evaluate("s.people.at(-1).hazardRows.map(r=>r.HAZARD_TYPE)")==["ZZ101","ZZ130"]
+    click("search")
+    page.fill("#find","zz101, Additional tag 130")
+    assert page.locator("#matches .pick").count()==1
+    assert page.locator("#matches .find-evidence .pill").all_inner_texts()==[
+        "ZZ101 · Additional tag 101","ZZ130 · Additional tag 130"]
+    click("find-catalog")
+    assert page.locator("#find-hazards [aria-pressed=true]").count()==2
+    assert page.locator("#find-hazards button").count()==137
+    page.fill("#find-filter","ZZ101")
+    page.press("#find-filter","Enter")
+    assert page.input_value("#find")=="Additional tag 130"
+    page.press("#find-filter","Enter")
+    assert page.input_value("#find")=="Additional tag 130, ZZ101"
+    for width,percent in [(1366,100),(320,200)]:
+        page.set_viewport_size(dict(width=width,height=800))
+        page.evaluate("n=>document.documentElement.dataset.textSize=n",str(percent))
+        fits()
+    page.evaluate("document.documentElement.dataset.textSize=100")
+    page.set_viewport_size(dict(width=1366,height=900))
+    click("close")
     click("propose")
     assert page.evaluate("result.steps?.length===1 && Demo.replay(s,result.steps).ok")
     click("page:rules")
@@ -115,9 +135,17 @@ def exercise(page,uri,version):
     assert "2" in page.locator('[data-act="wizard-done"]').inner_text()
     click("wizard-done")
     assert "Additional bed 127" in page.locator("dialog").inner_text()
-    click("close","page:trends","other-tags")
-    search("bed 130").press("Enter")
+    click("close","page:trends")
+    page.fill("#trend-search","bed 130")
+    page.press("#trend-search","Enter")
     assert "Additional bed 130" in page.locator(".trend-focus").inner_text()
+    page.fill("#trend-search","bed 129")
+    page.press("#trend-search","Enter")
+    assert page.locator(".trend-selected button").count()==2
+    assert page.evaluate("trend.key.mode==='all'")
+    click("trend-mode:any","metric:usable","weeks:4")
+    assert page.evaluate("trend.key.mode==='any' && trend.metric==='usable' && chartSeries.length===4")
+    fits()
     click("page:tag")
     page.fill("#title-search","Shared cells")
     page.locator(".title-row:visible").first.click()
