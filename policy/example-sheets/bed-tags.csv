@@ -1,0 +1,8 @@
+TYPE,TAG,CELL,THROUGH,BED
+Example separation,Ad-sep,,,
+Example clinic,Wheelchair accessible,04,,001
+"Example shared, two modules",Tier jumper safe,10,16,
+Example reserved,Protective custody,,,
+Example mixed,Example bed tag,01,,B
+Example mixed,Example bed tag,02,,T
+Example remainder,[none],,,

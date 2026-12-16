@@ -1,0 +1,39 @@
+FAC,POST,WARD,CELL,TYPE
+C,1,LILY,,Example remainder
+C,1,PETAL,,Example remainder
+C,2,STEM,,Example remainder
+C,3,PEAR,,Example remainder
+H,1,BAY,,Example remainder
+H,2,EAST,,Example remainder
+H,2,LAKE,,Example remainder
+H,2,PIER,,Example remainder
+H,2,REEF,,Example remainder
+H,2,WEST,,Example remainder
+R,A,CAVE,,Example remainder
+R,A,HUT,,Example remainder
+R,B,HILL,,Example separation
+R,B,KNOLL,,Example remainder
+S,1,BIRCH,,Example remainder
+S,1,FIR,,Example remainder
+S,2,CEDAR,,Example remainder
+S,2,PINE,,"Example shared, two modules"
+W,1,ASH,01,Example mixed
+W,1,ASH,02,Example mixed
+W,1,ASH,03,Example remainder
+W,1,ASH,04,Example remainder
+W,1,ASH,05,Example remainder
+W,1,ASH,06,Example remainder
+W,1,ASH,07,Example remainder
+W,1,ASH,08,Example remainder
+W,1,ASH,09,Example remainder
+W,1,ASH,10,Example remainder
+W,1,ASH,11,Example remainder
+W,1,ASH,12,Example remainder
+W,1,ASH,13,Example remainder
+W,1,ELM,,Example clinic
+W,2,BARK,,Example remainder
+W,2,IVY,,Example reserved
+W,2,LEAF,,Example separation
+W,2,OAK,,Example remainder
+W,3,MOSS,,Example remainder
+W,3,ROSE,,"Example shared, two modules"

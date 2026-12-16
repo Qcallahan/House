@@ -1,0 +1,241 @@
+﻿"""Run with Python and Playwright Chromium. No web server or live data required."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+INDEX = Path(__file__).resolve().parents[1] / "Housing-Demo.html"
+
+
+def navigation_tour(page):
+    page.set_default_timeout(3500)
+    page.goto(INDEX.as_uri())
+    nav=page.get_by_role("navigation",name="Main")
+    destinations=["page:board","page:plan","page:trends","page:rules","page:tag"]
+
+    def check_nav(active=None):
+        assert nav.locator("button").evaluate_all("links=>links.map(el=>el.dataset.act)")==destinations
+        assert not page.locator('[data-act="tools"]').count()
+        if active:
+            assert nav.locator("[aria-current]").get_attribute("data-act")==active
+
+    def click(*actions):
+        for action in actions:
+            page.locator(f'[data-act="{action}"]:visible').first.click()
+
+    def sizes():
+        for width in (1440,1105,1090,1024,930,900,802,768,600,514,450,390,320):
+            page.set_viewport_size(dict(width=width,height=830))
+            assert page.evaluate("""()=>{
+              const root=document.documentElement;
+              const controls=document.querySelectorAll('.topline,.topline button,.entry,.page-title button,.desk-footer');
+              for(const size of [100,125,150,175,200]) {
+                root.dataset.textSize=size;
+                if(root.scrollWidth>innerWidth+1||[...controls].some(el=>el.clientWidth && el.scrollWidth>el.clientWidth+2))
+                  return false;
+              }
+              root.dataset.textSize=100;
+              return true;
+            }"""),width
+
+    check_nav()
+    sizes()
+    click("guide","close","reset","close","page:tag")
+    check_nav("page:tag")
+    assert page.locator("#title-search").is_visible()
+    sizes()
+    click("page:rules")
+    check_nav("page:rules")
+    assert page.locator("#rule-filter").is_visible()
+    sizes()
+    page.fill("#rule-filter","Tier jumper")
+    click("page:tag")
+    check_nav("page:tag")
+    page.fill("#title-search","W/3/ROSE")
+    assert page.locator(".title-row:visible").count()==1
+    assert "tier jumper" in page.locator(".title-row:visible").inner_text()
+    click("page:rules","page:tag")
+    assert page.input_value("#title-search")=="W/3/ROSE"
+    click("page:rules")
+    check_nav("page:rules")
+    assert page.input_value("#rule-filter")=="Tier jumper"
+    assert page.locator(".match-row:visible").count()==1
+    click("page:board","page:review")
+    check_nav("page:board")
+    click("page:plan","search")
+    assert page.locator("#find").is_visible()
+    page.keyboard.press("Escape")
+    page.keyboard.press("Control+k")
+    assert page.locator("#find").is_visible()
+    page.keyboard.press("Escape")
+    click("page:home")
+    check_nav()
+    print("Home, section navigation, shortcuts, guide and reset passed from 100% through 200%.")
+
+
+def theme_tour(page):
+    page.set_default_timeout(3500)
+    errors=[]
+    page.on("pageerror",lambda error:errors.append(str(error)))
+    page.on("console",lambda msg:errors.append(msg.text) if msg.type=="error" else None)
+    toggle=page.get_by_role("button",name="Night mode")
+
+    def check(mode):
+        page.wait_for_function("mode=>getComputedStyle(document.documentElement).colorScheme===mode",arg=mode)
+        assert toggle.get_attribute("aria-pressed")==str(mode=="dark").lower()
+        assert toggle.locator("svg:visible").count()==1
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+
+    page.goto(INDEX.as_uri())
+    check("dark")
+    dark_bg=page.locator("body").evaluate("e=>getComputedStyle(e).backgroundColor")
+    page.emulate_media(color_scheme="light")
+    check("light")
+    assert page.locator("body").evaluate("e=>getComputedStyle(e).backgroundColor")!=dark_bg
+    page.locator('[data-act="page:rules"]').click()
+    page.fill("#rule-filter","protective")
+    toggle.press("Space")
+    check("dark")
+    assert page.input_value("#rule-filter")=="protective"
+    assert page.evaluate("Object.keys(localStorage).join()==='housing-demo.theme'")
+    page.reload()
+    check("dark")
+    page.locator('[data-act="page:plan"]').click()
+    page.locator('[data-act="propose"]').click()
+    plan=page.evaluate("result.steps")
+    toggle.click()
+    check("light")
+    assert page.evaluate("result.steps")==plan
+    page.emulate_media(color_scheme="dark")
+    page.reload()
+    check("light")
+    page.set_viewport_size(dict(width=320,height=730))
+    page.locator('[data-act="page:board"]').click()
+    toggle.click()
+    check("dark")
+    assert page.evaluate("""()=>new Set(['.open','.closed',':not(.open,.closed,.needs-review)']
+        .map(s=>getComputedStyle(document.querySelector('.bed-choice'+s)).backgroundColor)).size===3""")
+    page.add_init_script("""Object.defineProperty(window,'localStorage',{
+        get(){throw new DOMException('Storage disabled','SecurityError')}
+    })""")
+    page.reload()
+    check("dark")
+    toggle.click()
+    check("light")
+    assert not errors,errors
+    print("Night mode, system preference, saved choice, keyboard, workflow state and blocked storage passed.")
+
+
+def text_size_tour(page):
+    page.set_default_timeout(3500)
+    errors=[]
+    page.on("pageerror",lambda error:errors.append(str(error)))
+    page.on("console",lambda msg:errors.append(msg.text) if msg.type=="error" else None)
+    page.goto(INDEX.as_uri())
+    toggle=page.get_by_role("button",name="Text size",exact=True)
+    menu=page.locator("#text-size")
+    increase=menu.get_by_role("button",name="Increase text size")
+    decrease=menu.get_by_role("button",name="Decrease text size")
+    reset=menu.get_by_role("button",name="Reset to 100%")
+
+    def click(act):
+        page.locator(f'[data-act="{act}"]:visible').first.click()
+
+    def fits():
+        assert page.evaluate("""()=>{
+          const root=document.querySelector('dialog[open]')||document.documentElement;
+          return root.scrollWidth<=root.clientWidth+1 &&
+            [...root.querySelectorAll('button,.match-grid,.move-route,.tag-fields,.size-stepper,.modal-body,.layer-options')]
+              .every(el=>!el.clientWidth||el.scrollWidth<=el.clientWidth+3)
+        }""")
+
+    click("page:rules")
+    page.fill("#rule-filter","protective")
+    toggle.press("Enter")
+    assert decrease.is_disabled() and reset.is_disabled()
+    for size in (125,150,175,200):
+        increase.press("Enter")
+        assert menu.locator("output").inner_text()==str(size)+"%"
+        assert page.evaluate("getComputedStyle(document.body).fontSize")==f"{size*16//100}px"
+        assert page.input_value("#rule-filter")=="protective"
+        fits()
+    assert increase.is_disabled()
+    page.keyboard.press("Escape")
+    assert not menu.is_visible()
+    page.reload()
+    assert page.locator("html").get_attribute("data-text-size")=="200"
+    for width in (1366,768,390,320):
+        page.set_viewport_size(dict(width=width,height=760))
+        click("page:rules")
+        fits()
+        click("rule")
+        fits()
+        page.keyboard.press("Escape")
+        click("page:trends")
+        assert page.locator("[data-point]").count()==12
+        assert page.evaluate("""()=>{
+          const dates=[...document.querySelectorAll('.chart-point text')].map(t=>t.getBoundingClientRect());
+          return dates.length>=2 && dates.every((d,i)=>!i||d.left>=dates[i-1].right);
+        }""")
+        fits()
+    click("page:plan")
+    click("propose")
+    fits()
+    plan=page.evaluate("result.steps")
+    toggle.click()
+    decrease.click()
+    assert menu.locator("output").inner_text()=="175%"
+    reset.click()
+    assert menu.locator("output").inner_text()=="100%"
+    assert page.evaluate("result.steps")==plan
+    page.add_init_script("Object.defineProperty(window,'localStorage',{get(){throw new Error('Disabled')}})")
+    page.reload()
+    toggle.click()
+    increase.click()
+    assert menu.locator("output").inner_text()=="125%"
+    assert not errors,errors
+    print("Text scaling, keyboard, storage, chart labels and responsive layouts passed.")
+
+
+def walkthrough(page):
+    errors=[]
+    page.on("pageerror",lambda e: errors.append(str(e)))
+    page.on("request",lambda r: errors.append(r.url) if not r.url.startswith("file:") else None)
+    page.goto(INDEX.as_uri())
+    page.set_default_timeout(4000)
+    def click(*actions):
+        for action in actions:
+            page.locator(f'[data-act="{action}"]:visible').last.click()
+    click("page:board","page:review","destination:review|W/1/ELM/06/001")
+    assert "Rowan Brooks" in page.locator("#destination").inner_text()
+    page.keyboard.press("Escape")
+    click("page:plan","propose")
+    assert "Evan Cole" in page.locator(".extra-move").inner_text()
+    assert page.evaluate("result.steps.length===3 && Demo.replay(s,result.steps).ok")
+    click("why:1")
+    assert "Wheelchair" in page.locator("#dialog").inner_text()
+    click("close","page:rules","ks-open")
+    page.fill("#ks-query","Rowan")
+    assert "Leon Lane" in page.locator("#dialog").inner_text()
+    click("close","page:tag","individual","bed-toggle:10|T","preview-tag")
+    assert "Changes to 2 beds" in page.locator("#dialog").inner_text()
+    click("close","discard","page:plan","edit-batch","intake-new")
+    page.fill("#intake-name","Example Person")
+    click("intake-rank:2","intake-sex:Male","intake-next")
+    page.fill("#intake-tag-search","WCH")
+    page.keyboard.press("Enter")
+    click("intake-save:stage")
+    assert "Example Person" in page.locator("main").inner_text()
+    assert not errors,errors
+    print("Offline walkthrough passed.")
+
+
+if __name__=="__main__":
+    with sync_playwright() as p:
+        browser=p.chromium.launch()
+        try:
+            navigation_tour(browser.new_page(reduced_motion="reduce"))
+            theme_tour(browser.new_page(color_scheme="dark"))
+            text_size_tour(browser.new_page())
+            for width in (1366,390):
+                walkthrough(browser.new_page(viewport=dict(width=width,height=900)))
+        finally:
+            browser.close()

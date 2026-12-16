@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "personTags": [
+    {"code":"K/S","name":"K/S"},
+    {"code":"WCH","name":"Wheelchair access","sampleKey":"access"},
+    {"code":"JMP","name":"Tier jumper","sampleKey":"tier"},
+    {"code":"GEN","name":"General population","sampleKey":"gen"},
+    {"code":"P/C","name":"Protective custody","sampleKey":"pc"},
+    {"code":"EX1","name":"Example lower bunk preference"},
+    {"code":"EX2","name":"Example profile tag","informationOnly":true}
+  ],
+  "bedTags": ["Ad-sep","Wheelchair accessible","Tier jumper safe","Protective custody","Lower bunk","Single bed","Example bed tag"],
+  "grants": [
+    {"title":"Ad-sep","tag":"Ad-sep","all":true},
+    {"title":"Medical · accessible cell 04","tag":"Wheelchair accessible","cells":["04"]},
+    {"title":"General population, tier jumper safe cells 10-16","tag":"Tier jumper safe","cells":["10","11","12","13","14","15","16"]},
+    {"title":"Protective custody","tag":"Protective custody","all":true},
+    {"title":"Shared cells","tag":"Example bed tag","beds":[["01","B"],["02","T"]]}
+  ],
+  "keepSeparate": {"level":"module","include":[],"exclude":["Ad-sep"]},
+  "rules": [
+    {"person":"WCH","action":"require","bed":"Wheelchair accessible","fallback":"stop","include":[],"exclude":[]},
+    {"person":"JMP","action":"require","bed":"Tier jumper safe","fallback":"stop","include":[],"exclude":["Ad-sep"]},
+    {"person":"P/C","action":"reserve","bed":"Protective custody","fallback":"stop","include":[],"exclude":[]},
+    {"person":"GEN","action":"avoid","bed":"Protective custody","fallback":"stop","include":[],"exclude":["Ad-sep"]},
+    {"person":"EX1","action":"require","bed":"Lower bunk","fallback":["Single bed","Example bed tag"],"include":[],"exclude":["Ad-sep"]}
+  ],
+  "cases": [
+    {"codes":["WCH"],"sex":"Male","class":2,"bed":"W/1/ELM/04/001","expect":"pass","reason":"Wheelchair accessible"},
+    {"codes":["WCH"],"sex":"Male","class":2,"bed":"W/1/ELM/07/001","expect":"block","reason":"Missing"},
+    {"codes":["JMP"],"sex":"Male","class":2,"bed":"W/3/ROSE/10/B","expect":"pass","reason":"Tier jumper safe"},
+    {"codes":["JMP"],"sex":"Male","class":2,"bed":"W/3/ROSE/09/B","expect":"block","reason":"Missing"},
+    {"codes":["JMP"],"sex":"Male","class":2,"bed":"W/2/LEAF/01/B","expect":"pass"},
+    {"codes":["P/C"],"sex":"Male","class":2,"bed":"W/2/IVY/01/B","expect":"pass"},
+    {"codes":["GEN"],"sex":"Male","class":2,"bed":"W/2/IVY/01/B","expect":"block","reason":"Avoid"},
+    {"codes":["EX1"],"sex":"Male","class":2,"bed":"W/1/ELM/07/001","expect":"warning","reason":"Single bed"}
+  ]
+}

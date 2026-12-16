@@ -1,0 +1,78 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Housing · Client demo guide</title>
+<style>
+@page{size:letter;margin:0}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.42 'Segoe UI',Arial,sans-serif;color:#152f42;background:#f4f6f7;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+main{background:#fff;width:816px;margin:auto;height:1056px;padding:41px 53px 35px;display:flex;flex-direction:column}
+strong,b,h1,h2,h3{font-weight:650}
+header,footer,.line,.brand,.map,.route,.num,.prompt{display:flex;align-items:center}
+header,footer{justify-content:space-between}
+header{padding-bottom:16px;border-bottom:1px solid #d8e4e6}
+.brand{font-size:20px;letter-spacing:-.5px;gap:9px}
+.kicker{font-size:12px;letter-spacing:1.3px;font-weight:700;color:#086c61;text-transform:uppercase}
+h1{font-size:36px;letter-spacing:-1px;line-height:1.1;margin:26px 0 10px}
+p{margin:0;color:#446172}
+.lead{font-size:16px}
+.map{gap:12px;align-items:stretch;margin:24px 0}
+.person{border-radius:15px;background:#edf4f6;padding:17px 14px;flex:1}
+.person:nth-child(2){background:#e2f5ef;color:#065c51}
+.person:nth-child(3){background:#edf1fc;color:#294885}
+.line{gap:9px;margin-bottom:12px}
+.num{width:30px;height:30px;flex-shrink:0;justify-content:center;border-radius:50%;background:white;font-weight:650}
+.route{gap:7px;font-size:14px;letter-spacing:-.1px;margin:4px 0 6px;justify-content:flex-start}
+.route b{white-space:nowrap}
+.route svg{height:17px;width:20px;stroke:currentColor;fill:none;stroke-width:1.8}
+.person p{font-size:13px}
+h2{font-size:21px;letter-spacing:-.35px;margin:0 0 6px}
+.row{display:grid;grid-template-columns:32px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid #e2ebef}
+.row .num{background:#e5f5f0;color:#096959}
+.row h3{font-size:16px;line-height:1.4;margin:1px 0 5px}
+.row p{font-size:14.5px}
+.row b{color:#0c7063}
+.prompts{margin-top:22px;border-radius:14px;background:#f2f6f8;padding:17px 19px}
+.prompts h2{font-size:17px;margin-bottom:10px}
+.prompt{align-items:flex-start;font-size:14px;gap:16px}
+.prompt+.prompt{margin-top:9px}
+.prompt strong{flex:0 0 132px}
+footer{margin-top:auto;border-top:1px solid #dae5e9;padding-top:13px;color:#4b6877;font-size:12px}
+footer b{color:#0b6e61}
+@media screen and (max-width:800px){body{overflow-x:auto}}
+</style>
+</head>
+<body><main>
+<header><strong class="brand"><svg width="29" height="29" viewBox="0 0 36 36" aria-hidden="true"><path d="M4 14 18 4l14 10v17H21V20h-6v11H4Z" fill="#08786a"/><path d="M4 14 18 4l5 4L4 21Z" fill="#50b69f"/></svg> Housing</strong><span class="kicker">Presenter guide &nbsp; · &nbsp; Five minutes</span></header>
+<h1>Three moves, four beds</h1>
+<p class="lead">Jordan needs an accessible bed. Evan occupies the only one in the sample module. Rowan and Leon need separate modules. Show how staff can review both requests together.</p>
+<div class="map">
+<section class="person"><div class="line"><span class="num">1</span><strong>Evan Cole</strong></div>
+<div class="route"><b>ELM · 04</b><svg viewBox="0 0 24 20"><path d="M1 10H21M14 3L21 10L14 17"/></svg><b>ELM · 07</b></div>
+<p>Frees the accessible bed.</p></section>
+<section class="person"><div class="line"><span class="num">2</span><strong>Jordan Ellis</strong></div>
+<div class="route"><b>Intake</b><svg viewBox="0 0 24 20"><path d="M1 10H21M14 3L21 10L14 17"/></svg><b>ELM · 04</b></div>
+<p>Waits for Evan’s move.</p></section>
+<section class="person"><div class="line"><span class="num">3</span><strong>Rowan Brooks</strong></div>
+<div class="route"><b>ELM · 06</b><svg viewBox="0 0 24 20"><path d="M1 10H21M14 3L21 10L14 17"/></svg><b>OAK · 01 · M</b></div>
+<p>Leaves Leon’s module.</p></section>
+</div>
+<h2>Run the demo</h2>
+<div class="row"><span class="num">1</span><div><h3>Open Housing-Demo.html → Browse housing → Housing review</h3>
+<p>Use <b>Go to bed</b> beside Rowan. Find Leon in the same module. Return to the review and open Rowan’s <b>See checks</b> to show the K/S list. Return to the review.</p></div></div>
+<div class="row"><span class="num">2</span><div><h3>In planner → Find placements → Go to bed beside Rowan</h3>
+<p>Jordan and Rowan are <b>Your batch</b>. Evan is an <b>Extra move</b>. Inspect the other beds in Cell 01, then switch to <b>After plan</b>. Choose <b>Back to plan</b>.</p>
+<p>Open <b>Before and after → Step through</b>. See Cell 04 become vacant. Close the preview.</p></div></div>
+<div class="row"><span class="num">3</span><div><h3>Why this move? beside Jordan → Close → Try another bed beside Evan</h3>
+<p>With <b>Any facility</b>, 85 of 118 openings fit Jordan’s class and housing. Of those, 21 are on a lower level and none are accessible. Compare Evan’s options, then choose <b>Keep current plan</b>.</p></div></div>
+<div class="row"><span class="num">4</span><div><h3>Review submission → Simulate approval → View housing board</h3>
+<p>Check Cell 04, then open <b>Housing review</b>. The separation flag has cleared. The changes exist only in this browser tab.</p></div></div>
+<section class="prompts">
+<h2>Follow the client’s lead</h2>
+<div class="prompt"><strong>Capacity</strong><p>In Trends, compare Wheelchair access for classes 3 and 5.</p></div>
+<div class="prompt"><strong>Rules</strong><p>Open Rules → View 1,202 pairs. Search for Rowan or Leon.</p></div>
+<div class="prompt"><strong>New intake</strong><p>In Moves, enter a fictional person, choose tags and save to intake.</p></div>
+</section>
+<footer><span><b>Home → Reset demo</b> restores the example.</span><span>Fictional facilities and people · No live submission</span></footer>
+</main></body></html>
