@@ -243,7 +243,7 @@ function trendAction(action,arg) {
       break;
     case 'pending':go('plan');return;
     case 'trend-board':
-      moduleCode=arg;site=s.units[arg].site;openOnly=false;compact=false;focusNeed={key:trend.key,rank:trend.rank};go('board');return;
+      moduleCode=arg;site=s.units[arg].site;openOnly=false;boardMode='beds';focusNeed={key:trend.key,rank:trend.rank};go('board');return;
     case 'compare':{
       const {low,high}=s.units[arg];rangePreview={uid:arg,low,high};showRange(arg);return;
     }

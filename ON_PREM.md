@@ -41,6 +41,8 @@ The example should report **7 person tags, 7 bed tags, 6 rules including K/S and
 
 ## 2. Import and check bed assignments
 
+The imported assignments are the starting point for **Browse → Tags**. Staff can add or remove a tag on one exact FAC, POST, WARD, CELL and BED combination, including a tag inherited from multiple sources. A change on that bed takes precedence over later shared changes to the same tag. Other tags still follow the defaults. **Restore defaults** clears the individual settings for that bed. The preview keeps these edits in memory until reload and never rewrites the site files. Keep the approved source inventory and assignment sheets as the reference for validation.
+
 The **Trends** picker reads the site's bed tag catalog, assignments, physical tags and class ranges. No chart configuration is needed. Confirm a known tag pair in **Match all** and **Match any**, including a bed that has both. Compare the results against the bed map and module limits. The preview applies today's bed tags, limits and status to simulated weekly occupancy. A production history requires dated source records.
 
 To test **Find**, create a fictional arrival with two imported person tags. Search by both codes separated by a comma. Confirm the badges show the approved names and codes. Check **Choose hazards** for further tags, including those with no assigned people.

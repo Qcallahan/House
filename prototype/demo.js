@@ -36,7 +36,7 @@ const Demo = (() => {
     const records=typeof module!=='undefined'?require('./records.js'):HousingRecords;
     const board=records.create(sample.populate(sample.inventory(sourceKey),anySite),sourceKey);
     indexSeparations(board);
-    return {...board, rules:[],deferred:[],extraHazards:{},
+    return {...board, rules:[],deferred:[],extraHazards:{},bedOverrides:new Map(),
       policies: sample.policy?structuredClone(sample.policy.policies):[
         {kind:'apart',level:'module',include:[],exclude:[sep],effect:'Block'},
         {kind:'tag',who:'access',tag:access,effect:'Block'},

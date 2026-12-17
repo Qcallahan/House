@@ -10,6 +10,12 @@ Use the local `Housing-Demo.html`. All names, facilities and assignments are fic
 6. **Trends.** Select **Tier jumper safe** and **Lower bunk**. Compare **Match all** with **Match any**. Switch to **Usable capacity** and select a module to see the matching beds. Clear the filters and try **Wheelchair accessible** or **High security**.
 7. **Find.** Type `MED, K/S` and check the two badges under Rowan Brooks. Try **Choose hazards** to select by name or code. In **Moves → Add person**, choose **Select several** and change searches without losing selections.
 
+### Try an exception on one bed
+
+Reset the demo. In **Browse**, select Willow → 3 → ROSE → **Tags**. Choose bed T in cell 12. Remove **Tier jumper safe** and inspect the housing flag before saving. The person stays in place. The lower bunk still has the tag, as does the same numbered bunk in Summit → 2 → PINE. The shared title stays unchanged.
+
+Find the edited bed again in **Browse → Tags** or under **Individual changes** on the shared **Bed tags** screen. Choose **Restore defaults** and **Save changes**. The bed now follows the current default assignments.
+
 ### Search examples
 
 | Search | With Match all |

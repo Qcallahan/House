@@ -233,11 +233,13 @@ function bedTagSources(rule,which) {
     const scope=grant===null?'All beds':grant.beds?'Selected beds':'Selected cells';
     return [button('rule-grant:'+i+'|'+which,`<span>${escapeText(title)}<small>${scope} · ${countText(count)} ${count===1?'bed':'beds'}</small></span>${icon('next',16)}`,'pick')];
   });
-  const direct=matches.some(b=>b.floorTags.includes(tag)||b.bedTags.includes(tag));
+  const direct=matches.some(b=>!s.bedOverrides.get(b.bedKey)?.has(tag)&&(b.floorTags.includes(tag)||b.bedTags.includes(tag)));
+  const exceptions=s.beds.filter(b=>s.bedOverrides.get(b.bedKey)?.has(tag));
   const label=which==='tag'?'Bed tag':'Backup';
   return `<details class="coverage-peek grant-links"><summary>${label} · ${escapeText(tag)} · ${countText(matches.length)} ${matches.length===1?'bed':'beds'}</summary>
     ${direct?'<p>Some beds get this tag from their floor or bed label.</p>':''}
-    ${types.length?'<small>Module types that give beds this tag</small>'+types.join(''):direct?'':'<p>No module type gives beds this tag.</p>'}
+    ${types.length?'<small>Module types that give beds this tag</small>'+types.join(''):direct||exceptions.length?'':'<p>No module type gives beds this tag.</p>'}
+    ${exceptions.length?bedExceptions(exceptions,false,tag):''}
   </details>`;
 }
 

@@ -606,6 +606,69 @@ test('a shared enemy record survives an intake edit and still blocks the same mo
 
 const BedTags=require('../prototype/bed-tags.js');
 const Trends=require('../prototype/trends.js');
+test('one physical bed can add and suppress tags without changing shared defaults or other beds',()=>{
+  const base=D.create(),b=base.locations['W/3/ROSE/12/T'],tier='Tier jumper safe',access='Wheelchair accessible';
+  const twin=base.locations['S/2/PINE/12/T'],below=base.locations['W/3/ROSE/12/B'];
+  const choices=new Map();
+  BedTags.setChoice(base,b,choices,tier,false);
+  BedTags.setChoice(base,b,choices,access,true);
+  const next=BedTags.withOverrides(base,b,choices);
+  choices.clear();
+  assert.equal(next.bedOverrides.size,1);
+  assert.equal(base.bedOverrides.size,0);
+  assert.equal(BedTags.inherited(next,b,tier),true);
+  assert.equal(D.has(next,b,tier),false);
+  assert.equal(D.has(next,b,access),true);
+  assert.equal(D.locationTags(next,b).find(t=>t.key===access).source,'This bed only');
+  assert.ok(!D.locationTags(next,b).some(t=>t.key===tier));
+  for(const other of [twin,below]) {
+    assert.equal(D.has(next,other,tier),true);
+    assert.equal(D.has(next,other,access),false);
+  }
+  const req=base.ids[base.examples[3]],resident=base.occupancy[b.id];
+  assert.ok(D.checks(next,req,b,{}).blocks.includes('Missing “Tier jumper safe” tag'));
+  assert.ok(!Review.scan(base).has(resident)&&Review.scan(next).has(resident));
+  assert.equal(D.inScope(next,b,{exclude:[access]}),false);
+  assert.equal(Trends.report(next,'tier').now.used,Trends.report(base,'tier').now.used-1);
+  assert.equal(Trends.report(next,'access').now.used,Trends.report(base,'access').now.used+1);
+  assert.deepEqual(base.occupancy,next.occupancy);
+  // Later title changes leave specific settings intact. Reset follows current defaults.
+  next.tags.get(b.title).set(tier,null);
+  next.tags.get(b.title).set('New default',null);
+  assert.equal(D.has(next,b,tier),false);
+  assert.equal(D.has(next,b,'New default'),true);
+  const reset=BedTags.withOverrides(next,b,new Map());
+  assert.equal(D.has(reset,b,tier),true);
+  assert.equal(D.has(reset,b,access),false);
+  assert.equal(reset.bedOverrides.size,0);
+});
+
+test('suppressing a tag hides all sources on the chosen bed, including floor and bunk defaults',()=>{
+  const s=D.create(),b=s.locations['W/1/ASH/01/B'],choices=new Map();
+  for(const tag of ['Lower level','Lower bunk']) {
+    s.tags.get(b.title).set(tag,null);
+    BedTags.setChoice(s,b,choices,tag,false);
+  }
+  const next=BedTags.withOverrides(s,b,choices);
+  for(const tag of ['Lower level','Lower bunk']) {
+    assert.ok(!D.has(next,b,tag)&&!D.locationTags(next,b).some(t=>t.key===tag));
+    assert.ok(D.has(next,s.locations['W/1/ASH/02/B'],tag));
+    BedTags.setChoice(next,b,choices,tag,true);
+  }
+  assert.equal(choices.size,0);
+  assert.ok(D.has(next,b,D.areas[b.area])&&D.has(next,b,'Class '+D.rankText(b)));
+});
+
+test('a single new accessible opening can eliminate an extra move',()=>{
+  const s=D.create(),bed=s.locations['W/1/ELM/07/001'];
+  const next=BedTags.withOverrides(s,bed,new Map([['Wheelchair accessible',true]]));
+  const plan=D.propose(next);
+  assert.equal(D.propose(s).steps.length,3);
+  assert.equal(plan.steps.length,2);
+  assert.ok(plan.steps.some(step=>step.id===s.examples[0]&&step.to===bed.id));
+  assert.ok(D.replay(next,plan.steps).ok);
+});
+
 test('tag intersections and unions count each bed once under each weekly module limit',()=>{
   const s=D.create(), labels=['Lower bunk','Tier jumper safe'];
   const catalog=Trends.options(s,['New label']);

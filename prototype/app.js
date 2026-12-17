@@ -68,8 +68,8 @@ const screens = {home:'Home',board:'Housing board',plan:'Move planner',rules:'Ru
 let s, page, site, moduleCode, result, skipped, receipt, editor, timer, names;
 const cellLabel = b => Demo.facilities[b.site]+' '+b.module+'-'+b.label+' · Bed '+b.bed;
 const locationPath = b => [Demo.facilities[b.site],Demo.postLabel(b.floor),'Module '+b.module,(b.dorm?'Dorm ':'Cell ')+b.label,'Bed '+b.bed].join(' › ');
-let openOnly=false, recentUnits={}, focusNeed=null, compact=false, ruleQuery='';
-function resetStateForBoard() { names=true;openOnly=false;recentUnits={};focusNeed=null;compact=false; }
+let openOnly=false, recentUnits={}, focusNeed=null, boardMode='beds', ruleQuery='';
+function resetStateForBoard() { names=true;openOnly=false;recentUnits={};focusNeed=null;boardMode='beds'; }
 function reset() {
   s = Demo.create();trend=trendDefaults();intakeDraft=null;batchChoice=null;
   const initial=s.modules.find(m=>m.beds.length);
@@ -201,7 +201,7 @@ function homeView() {
           <path opacity=".45" d="M68 36h31M68 57h25M68 78h17"/>
         </g>
       </svg>`)}
-      ${item('tag','tags-art','Bed tags',typeInfo,`<svg width="150" height="106" viewBox="0 0 150 106" fill="none">
+    ${item('tag','tags-art','Bed tags',typeInfo,`<svg width="150" height="106" viewBox="0 0 150 106" fill="none">
         <g transform="rotate(-12 75 53)">
           <path d="M15 30q0-8 8-8h78l31 31-31 31H23q-8 0-8-8Z" fill="currentColor" opacity=".2" transform="translate(-5 7)"/>
           <path d="M15 30q0-8 8-8h78l31 31-31 31H23q-8 0-8-8Z" fill="var(--surface)"/>
@@ -242,7 +242,7 @@ function boardPath(m) {
     const unit=s.units[uid], count=Demo.capacity(unit,s.occupancy);
     const note=unit.status==='historical'?'Historical':unit.status==='workbook'?'Sheet only':
       unit.inactive?'Inactive':!count.usable?'Unverified':count.free+' open';
-    const alias=unit.ward.length>1 && unit.code!==unit.floor+unit.ward && unit.floor!=='LW'?' · '+unit.ward:'';
+    const alias=unit.ward.length>1 && unit.code!==unit.ward && unit.code!==unit.floor+unit.ward && unit.floor!=='LW'?' · '+unit.ward:'';
     return levelButton('unit:'+uid,unit.code+alias,uid===m.uid,unit.title||note,
       focusNeed&&unit.size?totals(matches.filter(row=>row.m.uid===uid)):`<span class="level-note">${note}</span>`);
   });
@@ -295,7 +295,7 @@ function cellMap(rooms,free) {
     const marks=beds.map(b=>`<i class="${status(b)}"></i>`).join('');
     const first=beds[0], label=r.dorm?'Dorm ':'Cell ';
     const description=[label+r.label,used+' occupied',count+' available',beds.length-used-count+' unavailable'];
-    const feature=beds.every(b=>Demo.has(s,b,Demo.features[0]))?'access':beds.every(b=>Demo.has(s,b,Demo.features[1]))?'feature':'';
+    const feature=r.beds.every(b=>Demo.has(s,b,Demo.features[0]))?'access':r.beds.every(b=>Demo.has(s,b,Demo.features[1]))?'feature':'';
     if(feature) description.push(feature==='access'?Demo.features[0]:Demo.features[1]);
     const key=description.join(' · ');
     return button('room:'+first.id,`<span>${r.label}${feature?icon(feature,15):''}</span><span class="bed-marks">${marks}</span>`,
@@ -315,6 +315,7 @@ function roomDialog(code) {
 }
 function boardView() {
   const m=s.units[moduleCode];
+  const compact=boardMode==='cells',tagging=boardMode==='tags';
   const {rooms,beds}=m;
   const selected=beds.filter(selectedByTrend);
   const {used,closed,unknown,free,vacant}=Demo.capacity(m,s.occupancy,selected);
@@ -323,12 +324,12 @@ function boardView() {
   const visible=rooms.filter(c=>c.beds.some(b=>relevant(b)&&(!openOnly||free&&vacancy(b))));
   const displayRoom=r=>{
     const shown=r.beds.filter(b=>relevant(b)&&(!openOnly||free&&vacancy(b)));
-    const shared=r.dorm?[]:[[0,'access'],[1,'feature']].filter(([n])=>shown.every(b=>Demo.has(s,b,Demo.features[n])));
-    const content=shown.map(b=>bedChoice(b,free,shared.map(([n])=>n))).join('');
+    const shared=r.dorm||tagging?[]:[[0,'access'],[1,'feature']].filter(([n])=>r.beds.every(b=>Demo.has(s,b,Demo.features[n])));
+    const content=shown.map(b=>tagging?tagBedCard(b):bedChoice(b,free,shared.map(([n])=>n))).join('');
     const flags=shared.map(([n,k])=>`<span role="img" title="${Demo.features[n]}" aria-label="${Demo.features[n]}">${icon(k,17)}</span>`).join('');
     if (!r.dorm) return `<section class="room"><h3>Cell ${r.label}<span>${flags}</span></h3>${content}</section>`;
     const strip=shown.map(b=>`<i class="${vacancy(b)?'free':s.occupancy[b.id]?'taken':'unknown'}"></i>`).join('');
-    return `<details class="room dorm"><summary><span><b>Dorm ${r.label}</b> · ${shown.length} beds · ${shown.filter(b=>vacancy(b)).length} vacant</span>
+    return `<details class="room dorm" data-room="${escapeText(r.room)}"><summary><span><b>Dorm ${r.label}</b> · ${shown.length} beds · ${shown.filter(b=>vacancy(b)).length} vacant</span>
       <span class="dorm-strip" aria-hidden="true">${strip}</span></summary><div class="dorm-beds">${content}</div></details>`;
   };
   const head=title('Browse housing','',reviewLink()+button('add',icon('plus',17)+'Stage a move','secondary'))+boardPath(m);
@@ -347,10 +348,11 @@ function boardView() {
       ${closed+unknown?`<span>${closed+unknown} offline</span>`:''}</div></section>
     ${status?`<p class="unit-note">${icon('info',15)} ${status}</p>`:''}
     <div class="board-line"><div class="inline wrap">
-      <div class="segmented board-mode">${segment('mode:beds','Beds',!compact)}${segment('mode:cells',dorm?'Dorms':'Cells',compact)}</div>
+      <div class="segmented board-mode" role="group" aria-label="Browse view">${segment('mode:beds','Beds',boardMode==='beds')}${segment('mode:cells',dorm?'Dorms':'Cells',compact)}${segment('mode:tags',icon('tag',14)+'Tags',tagging)}</div>
       <span>${visible.length===rooms.length?'':visible.length+' of '}${rooms.length} ${dorm?'dorms':'cells'} · ${focusNeed?selected.length+' matching bed'+(selected.length===1?'':'s'):beds.length+' bed labels · Capacity '+m.limit}</span></div>
     <div class="board-filters"><label class="switch"><input id="open-only" type="checkbox" ${openOnly?'checked':''}><i></i>Openings only</label>
-    <label class="switch" ${compact?'hidden':''}><input id="names" type="checkbox" ${names?'checked':''}><i></i>Show names</label></div></div>
+    <label class="switch" ${boardMode!=='beds'?'hidden':''}><input id="names" type="checkbox" ${names?'checked':''}><i></i>Show names</label></div></div>
+    ${tagging&&visible.length?tagBoardHelp(m):''}
     ${visible.length?'':`<div class="empty-unit"><h3>No matching ${dorm?'dorms':'cells'}</h3>${button('clear-board','Show all '+(dorm?'dorms':'cells'),'textbutton')}</div>`}
     ${compact && visible.length?cellMap(visible,free):`<div class="room-grid ${dorm?'dorms':''}">${visible.map(displayRoom).join('')}</div>`}`;
 }
@@ -395,12 +397,17 @@ function showCell(code) {
   const room=s.units[b.unit].rooms.find(c=>c.room===b.room);
   const others=room.dorm?[]:room.beds.filter(t=>t.id!==b.id);
   modal((b.dorm?'Dorm ':'Cell ')+b.label+' · Bed '+b.bed,`<p>${locationPath(b)}</p>
-    ${p?button('current-check:'+code,icon(currentIssues().has(id)?'warn':'check',17)+(currentIssues().has(id)?'Review flagged placement':'See placement checks')+icon('next',15),'textbutton review-now'+(currentIssues().has(id)?' flagged':'')):''}
-    ${p?profile(p):pill(availableStatus(b),availableStatus(b)==='Available'?'teal':'amber')}
-    <div class="between wrap bed-tag-heading"><h3>Bed tags</h3>${button('bed-type:'+code,'View module type'+icon('next',14),'textbutton')}</div><div class="tag-list">${Demo.locationTags(s,b).map(t=>factTag(t,true)).join('')}</div>
+    <div class="between wrap bed-actions">
+      ${p?button('current-check:'+code,icon(currentIssues().has(id)?'warn':'check',17)+(currentIssues().has(id)?'Review flagged placement':'See placement checks')+icon('next',15),'textbutton review-now'+(currentIssues().has(id)?' flagged':'')):pill(availableStatus(b),availableStatus(b)==='Available'?'teal':'amber')}
+      ${button('bed-edit:'+code,icon('edit',15)+'Edit tags','secondary')}
+    </div>
+    ${p?profile(p):''}
+    <div class="between wrap bed-tag-heading"><h3>Bed tags</h3>${button('bed-type:'+code,'View module defaults'+icon('next',14),'textbutton')}</div>
+    <div class="tag-list">${Demo.locationTags(s,b).map(t=>factTag(t,true)).join('')}</div>
+    ${bedEditsNote(b)}
     ${s.stage.length?button('inspect:'+code,icon('feature',17)+'Check for a staged person'+icon('next',14),'textbutton inspect-action'):''}
     <div class="other-beds">${others.map(t=>button('cell:'+t.id,`Bed ${t.bed} · ${escapeText(s.ids[s.occupancy[t.id]]?.name||availableStatus(t))}${icon('next',14)}`,'textbutton')).join('')}</div>`,
-    (page==='board'&&compact&&moduleCode===b.unit&&selectedByTrend(b)&&(!openOnly||vacancy(b))?button('room:'+code,icon('back',14)+'Beds'):button('locate:'+code,'Show on board'))+(p?staged(id)?button('page:plan','View in planner','primary'):button('stage:'+id,icon('plus')+'Stage a move','primary'):''));
+    (page==='board'&&boardMode==='cells'&&moduleCode===b.unit&&selectedByTrend(b)&&(!openOnly||vacancy(b))?button('room:'+code,icon('back',14)+'Beds'):button('locate:'+code,'Show on board'))+(p?staged(id)?button('page:plan','View in planner','primary'):button('stage:'+id,icon('plus')+'Stage a move','primary'):''));
 }
 let batchChoice, batchScope, batchSearch;
 function picker(adding,multiple=false,saved='') {
@@ -733,11 +740,17 @@ document.addEventListener('click', e => {
       for(const [id,target] of batchChoice) if(!staged(id)) s.stage.push({id,site:target});
       batchChoice=null;invalidate();go('plan');break;
     case 'stage': stageDialog(arg); break;
-    case 'mode':compact=arg==='cells';render();$('button[data-act="mode:'+arg+'"]').focus({preventScroll:true});break;
+    case 'mode':boardMode=arg;renderBoardKeepingDorms();$('button[data-act="mode:'+arg+'"]').focus({preventScroll:true});break;
+    case 'browse-tags':{
+      const {m}=editor.modules.find(({m})=>m.uid===moduleCode)||editor.modules[0];
+      moduleCode=m.uid;site=m.site;boardMode='tags';openOnly=false;focusNeed=null;go('board');break;
+    }
+    case 'bed-edit':case 'tag-bed':openBedEditor(arg,action==='bed-edit');break;
+    case 'bed-choice':case 'bed-inherit':case 'bed-cancel':case 'bed-save':case 'bed-create':editBedAction(action,arg);break;
     case 'room':roomDialog(arg);break;
     case 'cell': showCell(arg); break;
     case 'locate':
-      site = s.locations[arg].site; moduleCode = s.locations[arg].unit; compact=false; openOnly=false; focusNeed=null; go('board');
+      site = s.locations[arg].site; moduleCode = s.locations[arg].unit; boardMode='beds'; openOnly=false; focusNeed=null; go('board');
       const found=$('button[data-act="cell:'+arg+'"]');
       if(found.closest('details')) found.closest('details').open=true;
       found.focus(); found.scrollIntoView({block:'center'}); break;
@@ -824,6 +837,7 @@ document.addEventListener('input', e => {
   if(e.target.id==='ks-query'||e.target.hasAttribute('data-ks')) ksInput(e.target);
   if(e.target.id==='rule-filter') filterRules(e.target.value);
   if(e.target.hasAttribute('data-tag-search')) filterTagChoices(e.target);
+  if(e.target.id==='one-bed-search') bedCreateOption();
   if(e.target.id==='review-query') filterReview();
   if(e.target.id==='title-search') filterTitles(e.target.value);
   if(e.target.id==='tag-name') tagSuggestions();

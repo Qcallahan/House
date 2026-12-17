@@ -268,6 +268,76 @@ def search_and_trends(page):
     print("Find, hazard selection, pagination, batch filters and combined trends passed.")
 
 
+def edit_one_bed(page):
+    errors=[]
+    page.on("pageerror",lambda e:errors.append(str(e)))
+    page.set_default_timeout(4200)
+    page.goto(INDEX.as_uri())
+
+    def click(*actions):
+        for action in actions:
+            page.locator(f'[data-act="{action}"]:visible').last.click()
+
+    def choose(label):
+        page.fill('#one-bed-search',label)
+        page.press('#one-bed-search','Enter')
+
+    def fits():
+        assert page.evaluate("""()=>{
+          const panel=document.querySelector('dialog[open]')||document.documentElement;
+          return [panel,...panel.querySelectorAll('.one-bed button,.one-bed-location,.tag-bed-card,.board-mode,.modal-foot')].every(
+            n=>!n.clientWidth||n.scrollWidth<=n.clientWidth+2)
+        }""")
+
+    click("page:plan","propose","page:board","floor:3","unit:W/3/ROSE","mode:tags")
+    fits()
+    assert page.locator(".tag-bed-card").count()==36
+    target="W/3/ROSE/12/T"
+    click("tag-bed:"+target)
+    choose("WCH")
+    assert "Wheelchair accessible" in page.locator("#one-bed-impact").inner_text()
+    click("bed-cancel")
+    assert page.evaluate("result.steps.length===3&&!s.bedOverrides.size")
+    click("tag-bed:"+target)
+    page.get_by_role("button",name="Remove Tier jumper safe",exact=True).click()
+    assert "New flags" in page.locator('#one-bed-impact').inner_text()
+    choose("wheel")
+    assert page.evaluate("!s.bedOverrides.size&&result.steps.length===3")
+    fits()
+    click("bed-save")
+    assert page.evaluate("result===null&&s.stage.length===2&&s.bedOverrides.size===1")
+    assert "Wheelchair accessible" in page.locator(f'[data-act="tag-bed:{target}"]').inner_text()
+    assert "Tier jumper safe" in page.locator('[data-act="tag-bed:W/3/ROSE/12/B"]').inner_text()
+    click("facility:3","floor:2","unit:S/2/PINE")
+    assert "Tier jumper safe" in page.locator('[data-act="tag-bed:S/2/PINE/12/T"]').inner_text()
+    click("page:tag")
+    page.locator('.bed-exceptions summary').click()
+    assert "Removed Tier jumper safe" in page.locator('.bed-exceptions').inner_text()
+    click("cell:"+target)
+    assert "This bed only" in page.locator("dialog .tag-list").last.inner_text()
+    click("bed-edit:"+target,"bed-inherit","bed-save")
+    assert not page.evaluate("s.bedOverrides.size")
+    assert "Tier jumper safe" in page.locator("dialog .tag-list").last.inner_text()
+    click("close","browse-tags","mode:beds","facility:0","floor:1","unit:W/1/ELM")
+    click("cell:W/1/ELM/07/001","bed-edit:W/1/ELM/07/001")
+    page.fill("#one-bed-search","New <example>")
+    click("bed-create")
+    assert not page.locator("example").count()
+    choose("wheel")
+    click("bed-save","close","page:plan","propose")
+    assert page.evaluate("result.steps.length===2 && allTags().includes('New <example>')")
+    click("page:board","facility:1","floor:1","unit:H/1/BAY","mode:tags")
+    page.locator("details.dorm summary").first.click()
+    page.locator(".tag-bed-card:visible").first.click()
+    choose("wheel")
+    click("bed-save")
+    assert page.locator("details.dorm[open] .tag-bed-card.edited").count()==1
+    page.reload()
+    assert page.evaluate("!s.bedOverrides.size")
+    assert not errors,errors
+    print("Single bed editing, shared defaults, dorms, review and replanning passed.")
+
+
 def walkthrough(page):
     errors=[]
     page.on("pageerror",lambda e: errors.append(str(e)))
@@ -309,6 +379,8 @@ if __name__=="__main__":
             theme_tour(browser.new_page(color_scheme="dark"))
             text_size_tour(browser.new_page())
             for width in (1366,390):
+                edit_one_bed(browser.new_page(viewport=dict(width=width,height=850),
+                                               color_scheme="dark" if width==390 else "light"))
                 search_and_trends(browser.new_page(viewport=dict(width=width,height=900)))
                 walkthrough(browser.new_page(viewport=dict(width=width,height=900)))
         finally:

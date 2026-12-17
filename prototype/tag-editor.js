@@ -15,9 +15,9 @@ function editorFor(title,tag=s.tags.get(title).keys().next().value) {
   editor={title,tag,modules,byCell,labels,...BedTags.draft(grant)};
 }
 function allTags() {
-  // Keep a custom tag discoverable as long as an active rule still refers to it.
+  // A tag can be in use on one bed even when no module type grants it.
   return [...new Set([...(SampleHousing.policy?.bedTags??Demo.features),...[...s.tags.values()].flatMap(tags=>[...tags.keys()]),
-    ...Demo.rulesFor(s).flatMap(references)])];
+    ...Demo.rulesFor(s).flatMap(references),...[...s.bedOverrides.values()].flatMap(tags=>[...tags.keys()])])];
 }
 let titleQuery='';
 function filterTitles(value) {
@@ -141,7 +141,8 @@ function tagView() {
   }).join('');
   const hint=mode==='whole'?'Every bed with this module type gets the tag.':
     mode==='partial'?(editor.beds.size?'A dash marks a partly tagged cell. Choose By bed to see which beds.':'All beds in the selected cells get the tag.'):'Choose individual beds, or select a cell to change the entire row.';
-  return title('Bed tags','')+`<div class="split grant-editor"><section class="panel titles">
+  const exceptions=editor.modules.flatMap(({beds})=>beds.filter(b=>s.bedOverrides.has(b.bedKey)));
+  return title('Bed tags','Set shared defaults by module type.',button('browse-tags',icon('edit',15)+'Edit individual beds','secondary',draft||!editor.modules.length?'disabled':''))+`<div class="split grant-editor"><section class="panel titles">
     <h3>Module types</h3>
     <input type="search" id="title-search" placeholder="Type, tag or module" aria-label="Find a spreadsheet title, tag or module" value="${escapeText(titleQuery)}">
     <div class="title-list">${rows}<p id="no-title" hidden>No matching titles</p></div></section>
@@ -152,7 +153,8 @@ function tagView() {
       tagNames.map((name,i)=>button('tag:'+i,icon('tag',15)+escapeText(name),
       'chip '+(name===tag?'chosen':''),`aria-pressed="${name===tag}" ${draft?'disabled':''}`)).join('')}
       ${button('new-tag',icon('plus',15)+'Add tag','textbutton',draft?'disabled':'')}</div>
-    ${tag?`<div class="between wrap divider"><h3>Which beds get this tag?</h3>
+    ${exceptions.length?bedExceptions(exceptions,draft):''}
+    ${tag?`<div class="between wrap divider"><h3>Which beds get this tag by default?</h3>
     <div class="segmented grant-mode">${segment('whole','All beds',mode==='whole')+segment('partial','By cell',mode==='partial')+segment('individual','By bed',mode==='individual')}</div></div>
     <p class="scope-hint">${hint}</p>
     ${bedPicker()}
@@ -220,8 +222,10 @@ function previewTag(removing) {
     return (grant===null?'All ':'')+countText(count)+(count===1?' bed':' beds');
   };
   const changes=[];
+  let protectedBeds=0;
   for(const {m,beds} of modules) for(const bed of beds) {
     const was=Demo.has(s,bed,tag),now=Demo.has(proposed,bed,tag);
+    if(s.bedOverrides.get(bed.bedKey)?.has(tag)) protectedBeds++;
     if(was!==now) changes.push(`<div class="between data-line"><span>${m.facility} · ${m.code} · Cell ${bed.label} · Bed ${bed.bed}</span><b>${now?'Add':'Remove'}</b></div>`);
   }
   modal(removing ? 'Remove tag?' : 'Review bed tags',
@@ -231,7 +235,8 @@ function previewTag(removing) {
        '<p>The tags on the current beds stay the same.</p>'}
     ${affectedRules(tag,proposed)}
     ${impactSummary(proposed)}
-    <h3>All modules with this exact title</h3>${coverageRows(coverageByModule(next))}
+    ${protectedBeds?callout(countText(protectedBeds)+' individual bed settings for this tag stay in place.'):''}
+    <h3>Default coverage by module</h3>${coverageRows(coverageByModule(next))}
     ${callout('Existing occupants stay in place. Any proposed batch will need a fresh review.')}`,
     button('close','Back')+button(removing ? 'delete-tag' : 'save-tag','Apply to demo','primary'));
 }

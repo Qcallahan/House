@@ -8,7 +8,13 @@ An offline housing planner for exploring moves, checking capacity and testing pl
 
 Open **Moves** and choose **Find placements**. Two people are in the starting batch. An extra move frees the accessible bed needed by Jordan Ellis. Review **Why this move?**, inspect the suggested bed, and compare an alternative. Approval is simulated and edits last until the tab reloads.
 
-Use **Bed tags** to inspect the cells that receive a tag. Switch to **Rules** to see where that tag is used. **Browse** and **Trends** show the same inventory from two perspectives.
+### Edit just one bed
+
+Choose **Browse → Tags** to see the tags on each bed. Select a bed, search for a tag or use the × on an existing tag, then choose **Save changes**. You can also select **Edit tags** from the normal bed details. Try adding **Wheelchair accessible** to Willow, floor 1, ELM, cell 07, bed 001. Run **Find placements** again and the two staged people can move without moving Evan.
+
+**Bed tags** sets shared defaults. A change in Browse applies only to that physical bed. **Restore defaults** reconnects it to the current shared settings. The preview updates placement checks, housing review and capacity trends. Class ranges and housing designations stay with the module. Reloading clears demo edits.
+
+[See the Tags view](prototype/Browse-tags.png) · [See the single-bed editor](prototype/Edit-bed-tags.png)
 
 ### Find people and check capacity
 

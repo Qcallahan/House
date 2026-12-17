@@ -16,7 +16,7 @@ def digest(source):
 
 
 def bundle(policy=None):
-    filenames = ["layout.js", "bed-tags.js", "sample.js", "records.js", "demo.js", "trends.js", "trend-view.js", "tag-search.js", "library.js", "keep-separates.js", "builder.js", "proposal.js", "review.js", "review-view.js", "destination.js", "intake.js", "intake-view.js", "tag-editor.js", "app.js"]
+    filenames = ["layout.js", "bed-tags.js", "sample.js", "records.js", "demo.js", "trends.js", "trend-view.js", "tag-search.js", "library.js", "keep-separates.js", "builder.js", "proposal.js", "review.js", "review-view.js", "destination.js", "intake.js", "intake-view.js", "tag-editor.js", "bed-editor.js", "app.js"]
     scripts = list(map(read, filenames))
     if policy is not None:
         data = json.dumps(policy, ensure_ascii=True, separators=(",", ":"), allow_nan=False)

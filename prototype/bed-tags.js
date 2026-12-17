@@ -7,8 +7,23 @@ const BedTags=(()=>{
     if(Array.isArray(grant)) return grant.includes(bed.label);
     return grant.cells.includes(bed.label)||!!grant.beds.get(bed.label)?.includes(bed.bed);
   }
-  function has(s,bed,tag) {
+  function inherited(s,bed,tag) {
     return bed.bedTags.includes(tag)||bed.floorTags.includes(tag)||covers(s.tags.get(bed.title)?.get(tag),bed);
+  }
+  // The five source fields identify one physical bed across all module types.
+  // A missing entry follows the defaults. False suppresses every inherited source.
+  function has(s,bed,tag) {
+    return s.bedOverrides?.get(bed.bedKey)?.get(tag)??inherited(s,bed,tag);
+  }
+  function setChoice(state,bed,choices,tag,on) {
+    if(on===inherited(state,bed,tag)) choices.delete(tag);
+    else choices.set(tag,on);
+  }
+  function withOverrides(state,bed,choices) {
+    const bedOverrides=new Map(state.bedOverrides);
+    if(choices.size) bedOverrides.set(bed.bedKey,new Map(choices));
+    else bedOverrides.delete(bed.bedKey);
+    return {...state,bedOverrides};
   }
   function sources(s,bed,floorName) {
     const tags=new Map();
@@ -24,6 +39,10 @@ const BedTags=(()=>{
       add(tag,source);
     }
     for(const tag of bed.bedTags) add(tag,'Bed '+bed.bed);
+    for(const [tag,on] of s.bedOverrides?.get(bed.bedKey)||[]) {
+      if(on) tags.set(tag,['This bed only']);
+      else tags.delete(tag);
+    }
     return [...tags].map(([key,from])=>({key,label:key,source:from.join(' · ')}));
   }
 
@@ -52,6 +71,6 @@ const BedTags=(()=>{
     setCell(d,label,marked.size===labels.length);
     if(marked.size&&marked.size<labels.length) d.beds.set(label,marked);
   }
-  return {covers,has,sources,draft,serialize,setCell,toggleBed};
+  return {covers,inherited,has,setChoice,withOverrides,sources,draft,serialize,setCell,toggleBed};
 })();
 if(typeof module!=='undefined') module.exports=BedTags;

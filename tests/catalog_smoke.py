@@ -152,6 +152,22 @@ def exercise(page,uri,version):
     click("assigned-tags")
     search("bed 121").press("Enter")
     assert page.evaluate("editor.tag")=="Additional bed 121"
+    click("browse-tags")
+    fits()
+    card=page.locator(".tag-bed-card").first
+    card.click()
+    assert page.locator("#one-bed-options button").count()>=130
+    page.fill("#one-bed-search","bed 130")
+    page.press("#one-bed-search","Enter")
+    assert "Remove" in page.locator("#one-bed-impact").inner_text()
+    page.set_viewport_size(dict(width=320,height=800))
+    page.evaluate("document.documentElement.dataset.textSize=200")
+    fits()
+    click("bed-save")
+    fits()
+    assert page.locator(".tag-bed-card.edited").count()==1
+    page.evaluate("document.documentElement.dataset.textSize=100")
+    page.set_viewport_size(dict(width=1366,height=900))
     click("page:rules")
     assert page.locator("#rule-filter").is_visible()
     click("page:home","reset","restore")
